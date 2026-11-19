@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "VerbaHUD — Bi-Cameral Hybrid AI Live Call & Negotiation HUD",
+  "version": "1.0.0",
+  "description": "Powered by Firebase AI Logic Hybrid Inference (On-Device Gemini Nano 4 Spinal Reflex + Cloud Gemini Deep Cortex) for Google Meet, Zoom & Live Calls.",
+  "permissions": ["activeTab", "storage", "scripting"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "VerbaHUD Hybrid AI Controller"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*",
+        "https://*.zoom.us/*",
+        "https://www.youtube.com/*",
+        "http://localhost:*/*",
+        "https://*.web.app/*",
+        "https://*.vercel.app/*"
+      ],
+      "js": ["content-hud.js"],
+      "css": ["content-hud.css"]
+    }
+  ]
+}

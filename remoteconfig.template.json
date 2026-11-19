@@ -1,0 +1,39 @@
+{
+  "parameters": {
+    "cortex_escalation_threshold": {
+      "defaultValue": {
+        "value": "0.72"
+      },
+      "description": "Minimum anomaly/claim score from On-Device Spinal Reflex required to escalate to Cloud Deep Cortex",
+      "valueType": "NUMBER"
+    },
+    "reflex_window_tokens": {
+      "defaultValue": {
+        "value": "256"
+      },
+      "description": "Sliding context window size in tokens sent to On-Device Gemini Nano 4 / Apple Foundation Models",
+      "valueType": "NUMBER"
+    },
+    "strict_privacy_lock": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "When true, forces ONLY_ON_DEVICE mode to prevent any cloud network egress",
+      "valueType": "BOOLEAN"
+    },
+    "default_inference_mode": {
+      "defaultValue": {
+        "value": "PREFER_ON_DEVICE"
+      },
+      "description": "Default Firebase AI Logic InferenceMode for Spinal Reflex loop",
+      "valueType": "STRING"
+    },
+    "cloud_cortex_model": {
+      "defaultValue": {
+        "value": "gemini-2.5-flash"
+      },
+      "description": "Cloud model identifier used by Firebase AI Logic GoogleAIBackend",
+      "valueType": "STRING"
+    }
+  }
+}
