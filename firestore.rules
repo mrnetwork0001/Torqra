@@ -1,12 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /verbahud_sessions/{sessionId} {
+    match /torqra_inspections/{sessionId} {
       allow read, write: if request.auth != null;
-      match /reflex_telemetry/{eventId} {
+      match /frame_audits/{auditId} {
         allow read, write: if request.auth != null;
       }
-      match /cortex_verifications/{verificationId} {
+      match /airworthiness_directives/{directiveId} {
         allow read, write: if request.auth != null;
       }
     }

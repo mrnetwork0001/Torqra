@@ -9,10 +9,10 @@ import {
   Wifi,
   WifiOff,
   Lock,
-  Play,
-  SkipForward,
-  Mic,
-  MicOff,
+  Unlock,
+  Wrench,
+  Camera,
+  CameraOff,
   Sliders,
   Database,
   CheckCircle2,
@@ -26,19 +26,20 @@ import {
   Settings,
   Sparkles,
   FileCode2,
-  Radio,
+  Crosshair,
   EyeOff,
-  Activity,
   Layers,
+  RotateCcw,
+  ShieldAlert,
 } from "lucide-react";
 import {
   InferenceMode,
   InferenceSource,
   probeOnDeviceHardware,
-  runSpinalReflexInference,
-  runDeepCortexVerification,
-  type ReflexHudPill,
-  type CortexVerificationCard,
+  runOnDeviceVisionReflex,
+  runCloudAirworthinessCortex,
+  type VisionReflexFrameAudit,
+  type CortexAirworthinessReport,
   type OnDeviceHardwareStatus,
 } from "@/lib/firebase-ai";
 import {
@@ -46,97 +47,105 @@ import {
   syncFirebaseRemoteConfig,
   verifyAppCheckStatus,
   ensureJudgeAuthSession,
-  persistHudTelemetryToFirestore,
-  subscribeToSessionTelemetry,
+  persistInspectionAuditToFirestore,
+  subscribeToInspectionLedger,
   getStoredFirebaseConfig,
   saveCustomFirebaseConfig,
   hasLiveFirebaseCredentials,
-  type VerbaHudRemotePolicy,
+  type TorqraRemotePolicy,
 } from "@/lib/firebase";
-import { VERBAHUD_SCENARIOS, type VerbaHudScenario } from "@/lib/scenarios";
+import {
+  TORQRA_BLUEPRINTS,
+  computeNodeState,
+  type HardwareBlueprint,
+  type HardwareFastenerNode,
+} from "@/lib/blueprints";
 
 const PLATFORM_CODE_PREVIEWS: Record<
   "WEB" | "CHROME_EXT" | "ANDROID" | "IOS",
   { title: string; badge: string; file: string; code: string }
 > = {
   WEB: {
-    title: "Web Hybrid Engine (Firebase AI Logic JS SDK)",
-    badge: "firebase/ai • Gemini Nano 4 + Cloud Gemini 2.5 Flash",
+    title: "Web Multimodal Vision & Function-Calling Hybrid Engine (firebase/ai)",
+    badge: "firebase/ai • On-Device ImageBitmap + Cloud FunctionDeclarations",
     file: "lib/firebase-ai.ts",
     code: `import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, Schema } from "firebase/ai";
 
-// 1. Initialize Firebase AI Logic with GoogleAIBackend & App Check protection
 const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
 
-// 2. Stage 1: On-Device Spinal Reflex (Gemini Nano 4 <350ms, $0.00 cost)
-const reflexModel = getGenerativeModel(ai, {
+// Stage 1: On-Device Multimodal Vision Reflex (Gemini Nano 4 <280ms, $0.00 cost)
+const visionReflex = getGenerativeModel(ai, {
   mode: InferenceMode.PREFER_ON_DEVICE,
   onDeviceParams: {
-    createOptions: { expectedInputs: [{ type: "text", languages: ["en"] }] },
+    createOptions: {
+      expectedInputs: [{ type: "image" }, { type: "text", languages: ["en"] }],
+    },
   },
   inCloudParams: {
     model: "gemini-2.5-flash",
-    generationConfig: { responseMimeType: "application/json", responseSchema: SPINAL_REFLEX_SCHEMA },
+    generationConfig: { responseMimeType: "application/json", responseSchema: VISION_REFLEX_SCHEMA },
   },
 });
 
-// 3. Inspect actual execution target (ON_DEVICE vs IN_CLOUD)
-const result = await reflexModel.generateContent(scrubbedUtterance);
-console.log("Executed on:", result.response.inferenceSource); // "on_device" | "in_cloud"`,
+// Pass live HTML5 <canvas> door-plug inspection bitmap + fastener telemetry
+const result = await visionReflex.generateContent([
+  "Verify FAA AD 2024-02-51 door-plug retaining bolts & split cotter pins",
+  { inlineData: { mimeType: "image/png", data: canvasBase64Png } },
+]);`,
   },
   CHROME_EXT: {
-    title: "Chrome Extension Overlay (Manifest V3 Meet / Zoom HUD)",
-    badge: "chrome-extension/ • On-Device Prompt API + Firebase AI Logic",
+    title: "Chrome Extension Overlay (Manifest V3 Hangar Maintenance Portal HUD)",
+    badge: "chrome-extension/ • On-Device Gemini Nano 4 + FAA AD Grounding",
     file: "chrome-extension/background.js",
-    code: `// Chrome Extension MV3 Service Worker & Meet/Zoom Overlay Router
+    code: `// Chrome Extension MV3 Service Worker for Aviation MRO & Engineering Portals
 import { initializeApp } from "firebase/app";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
 
 const app = initializeApp(firebaseConfig);
 const ai = getAI(app, { backend: new GoogleAIBackend() });
 
-// Zero-Trust PII Scrubbing strictly locked to local NPU (never egresses to cloud)
-const privacyVault = getGenerativeModel(ai, { mode: InferenceMode.ONLY_ON_DEVICE });
-const reflexHud = getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE });
-const cloudCortex = getGenerativeModel(ai, { mode: InferenceMode.PREFER_IN_CLOUD });`,
+// Zero-Trust ITAR & Mechanic License Scrubber (never leaves device)
+const itarVault = getGenerativeModel(ai, { mode: InferenceMode.ONLY_ON_DEVICE });
+const visionReflex = getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE });
+const airworthinessCortex = getGenerativeModel(ai, { mode: InferenceMode.PREFER_IN_CLOUD });`,
   },
   ANDROID: {
-    title: "Android Companion (Kotlin + Jetpack Compose + AICore Gemini Nano 4)",
+    title: "Android Hangar Tablet (Kotlin + Jetpack Compose + AICore Gemini Nano 4)",
     badge: "mobile/android/ • com.google.firebase:firebase-ai",
-    file: "mobile/android/app/src/main/java/com/verbahud/hybrid/VerbaHudEngine.kt",
+    file: "mobile/android/app/src/main/java/com/torqra/hybrid/TorqraVisionEngine.kt",
     code: `import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.InferenceMode
 import com.google.firebase.ai.type.OnDeviceConfig
 
-// Stage 1: Android On-Device Spinal Reflex via Gemini Nano 4 (AICore)
-val spinalReflexModel = Firebase.ai(backend = GenerativeBackend.googleAI())
+// Stage 1: 0-Bar Aluminum Fuselage Vision Reflex via Gemini Nano 4 (Android AICore)
+val visionReflexModel = Firebase.ai(backend = GenerativeBackend.googleAI())
     .generativeModel(
         modelName = "gemini-2.5-flash",
         onDeviceConfig = OnDeviceConfig(mode = InferenceMode.PREFER_ON_DEVICE),
         generationConfig = generationConfig {
             responseMimeType = "application/json"
-            responseSchema = spinalReflexSchema
+            responseSchema = torqraFastenerSchema
         }
     )
 
-// Stage 2: Cloud Deep Cortex with Reverse Offline Fallback
-val deepCortexModel = Firebase.ai(backend = GenerativeBackend.googleAI())
+// Stage 2: Cloud Airworthiness Cortex with Reverse Offline Fallback
+val cortexModel = Firebase.ai(backend = GenerativeBackend.googleAI())
     .generativeModel(
         modelName = "gemini-2.5-flash",
         onDeviceConfig = OnDeviceConfig(mode = InferenceMode.PREFER_IN_CLOUD)
     )`,
   },
   IOS: {
-    title: "iOS Companion (SwiftUI + Apple Foundation Models + FirebaseAI)",
+    title: "iOS / iPad Hangar AR Companion (SwiftUI + Apple Foundation Models)",
     badge: "mobile/ios/ • FirebaseAI + Apple Foundation Models Framework",
-    file: "mobile/ios/Sources/VerbaHUD/VerbaHudHybridEngine.swift",
+    file: "mobile/ios/Sources/Torqra/TorqraHybridEngine.swift",
     code: `import FirebaseCore
 import FirebaseAI
 import FoundationModels
 
-// Stage 1: iOS On-Device Spinal Reflex via Apple Foundation Models + FirebaseAI
+// Stage 1: iOS On-Device Fastener Vision Reflex via Apple Foundation Models + FirebaseAI
 let ai = FirebaseAI.firebaseAI(backend: .googleAI())
 
 let reflexModel = ai.generativeModel(
@@ -144,26 +153,37 @@ let reflexModel = ai.generativeModel(
     onDeviceConfig: OnDeviceConfig(mode: .preferOnDevice),
     generationConfig: GenerationConfig(
         responseMIMEType: "application/json",
-        responseSchema: VerbaHudSchemas.spinalReflex
+        responseSchema: TorqraSchemas.fastenerAudit
     )
 )
 
-let response = try await reflexModel.generateContent(scrubbedTranscript)
-// Syncs scrubbed tactical HUD pills across iOS, Android & Web via Cloud Firestore`,
+let response = try await reflexModel.generateContent([canvasImagePart, promptText])`,
   },
 };
 
-export default function VerbaHudPage() {
-  const [selectedScenario, setSelectedScenario] = useState<VerbaHudScenario>(
-    VERBAHUD_SCENARIOS[0]
+export default function TorqraWorkbenchPage() {
+  const [selectedBlueprint, setSelectedBlueprint] = useState<HardwareBlueprint>(
+    TORQRA_BLUEPRINTS[0]
   );
-  const [utteranceIndex, setUtteranceIndex] = useState<number>(0);
-  const [isAutoStreaming, setIsAutoStreaming] = useState<boolean>(false);
-  const [isProcessingReflex, setIsProcessingReflex] = useState<boolean>(false);
-  const [isProcessingCortex, setIsProcessingCortex] = useState<boolean>(false);
+  const [nodes, setNodes] = useState<HardwareFastenerNode[]>(
+    TORQRA_BLUEPRINTS[0].nodes
+  );
+  const [selectedNodeId, setSelectedNodeId] = useState<string>(
+    TORQRA_BLUEPRINTS[0].nodes[1].id // Default to UR-02 (the missing bolt!)
+  );
+  const [mechanicNote, setMechanicNote] = useState<string>(
+    TORQRA_BLUEPRINTS[0].defaultMechanicNote
+  );
+
+  // Processing & Overlay States
+  const [isScanningReflex, setIsScanningReflex] = useState<boolean>(false);
+  const [isRunningCortex, setIsRunningCortex] = useState<boolean>(false);
+  const [showSchematicVectors, setShowSchematicVectors] =
+    useState<boolean>(true);
+  const [isWebcamActive, setIsWebcamActive] = useState<boolean>(false);
 
   // Firebase AI Logic & Ecosystem State
-  const [policy, setPolicy] = useState<VerbaHudRemotePolicy>(
+  const [policy, setPolicy] = useState<TorqraRemotePolicy>(
     DEFAULT_REMOTE_POLICY
   );
   const [activeInferenceMode, setActiveInferenceMode] = useState<InferenceMode>(
@@ -185,7 +205,7 @@ export default function VerbaHudPage() {
     mode: string;
   }>({
     verified: true,
-    tokenPreview: "dbg_appcheck_verified",
+    tokenPreview: "dbg_appcheck_torqra_verified",
     mode: "debug_token_ready",
   });
   const [authUser, setAuthUser] = useState<{
@@ -193,31 +213,25 @@ export default function VerbaHudPage() {
     displayName: string;
     provider: string;
   }>({
-    uid: "usr_verbahud_judge",
-    displayName: "Judge Tactical Operator",
+    uid: "usr_torqra_ap_inspector",
+    displayName: "A&P Lead Inspector (Judge Mode)",
     provider: "Firebase Anonymous Auth",
   });
 
-  // Bi-Cameral Telemetry State
-  const [reflexPills, setReflexPills] = useState<ReflexHudPill[]>([]);
-  const [cortexCards, setCortexCards] = useState<CortexVerificationCard[]>([]);
+  // Bi-Cameral Audit History
+  const [latestAudit, setLatestAudit] = useState<VisionReflexFrameAudit | null>(
+    null
+  );
+  const [auditHistory, setAuditHistory] = useState<VisionReflexFrameAudit[]>(
+    []
+  );
+  const [latestCortexReport, setLatestCortexReport] =
+    useState<CortexAirworthinessReport | null>(null);
   const [firestoreLedger, setFirestoreLedger] = useState<
     Array<Record<string, unknown>>
   >([]);
-  const [customSpeaker, setCustomSpeaker] = useState<string>(
-    "Counterparty VP (Live Call)"
-  );
-  const [customUtterance, setCustomUtterance] = useState<string>("");
 
-  // Live Microphone & Acoustic FFT State
-  const [isMicActive, setIsMicActive] = useState<boolean>(false);
-  const [fftBars, setFftBars] = useState<number[]>(
-    Array.from({ length: 28 }, (_, i) => 18 + ((i * 13) % 45))
-  );
-  const [dominantFreqHz, setDominantFreqHz] = useState<number>(420);
-  const [acousticPeakDb, setAcousticPeakDb] = useState<number>(-14);
-
-  // UI Drawers & Tabs
+  // Modals & Tabs
   const [activePlatformTab, setActivePlatformTab] = useState<
     "WEB" | "CHROME_EXT" | "ANDROID" | "IOS"
   >("WEB");
@@ -231,13 +245,14 @@ export default function VerbaHudPage() {
   const [isLiveConfigAttached, setIsLiveConfigAttached] =
     useState<boolean>(false);
 
-  const sessionId = "session_verbahud_live_2026";
-  const speechRecognitionRef = useRef<unknown>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const sessionId = "session_torqra_b737_med_2026";
 
-  // Initialize Firebase AI Logic, App Check, Remote Config, Firestore & Auth
+  // Boot Firebase Stack
   useEffect(() => {
     let mounted = true;
-    async function bootFirebaseStack() {
+    async function bootFirebase() {
       const stored = getStoredFirebaseConfig();
       setConfigInputApiKey(stored.apiKey);
       setConfigInputProjectId(stored.projectId);
@@ -260,96 +275,262 @@ export default function VerbaHudPage() {
       setAuthUser(user);
     }
 
-    bootFirebaseStack();
-    const unsub = subscribeToSessionTelemetry(sessionId, (items) => {
+    bootFirebase();
+    const unsub = subscribeToInspectionLedger(sessionId, (items) => {
       if (mounted) setFirestoreLedger(items);
     });
-
     return () => {
       mounted = false;
       unsub();
     };
   }, []);
 
-  // Process a single utterance through the Bi-Cameral Engine
-  const processLiveUtterance = useCallback(
-    async (
-      speaker: string,
-      text: string,
-      freqHz = 440,
-      db = -12
-    ) => {
-      if (!text.trim()) return;
-      setIsProcessingReflex(true);
-      setDominantFreqHz(freqHz);
-      setAcousticPeakDb(db);
+  /**
+   * Draws the high-precision physical hardware blueprint onto the HTML5 <canvas>
+   * so `canvas.toDataURL("image/png")` generates an authentic visual bitmap for `firebase/ai`!
+   */
+  const renderHardwareBlueprintToCanvas = useCallback(
+    (
+      bp: HardwareBlueprint,
+      currentNodes: HardwareFastenerNode[],
+      activeNodeId: string
+    ): string => {
+      const canvas = canvasRef.current;
+      if (!canvas) return "";
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return "";
 
-      // Animate FFT bars matching frequency profile
-      setFftBars(
-        Array.from({ length: 28 }, (_, idx) => {
-          const center = freqHz > 2000 ? 21 : 9;
-          const dist = Math.abs(idx - center);
-          return Math.min(
-            98,
-            Math.max(12, Math.round(92 - dist * 6 + Math.random() * 18))
-          );
-        })
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Background dark aerospace alloy frame
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, "#070D19");
+      grad.addColorStop(0.5, "#0D172A");
+      grad.addColorStop(1, "#060B14");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // If webcam AR is active and video stream is ready, blend live camera frame onto canvas!
+      if (
+        isWebcamActive &&
+        videoRef.current &&
+        videoRef.current.readyState >= 2
+      ) {
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.drawImage(videoRef.current, 0, 0, w, h);
+        ctx.restore();
+      }
+
+      // Draw technical blueprint grid lines
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Draw Fuselage Door-Plug / Avionics Structural Frame Outline
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(w * 0.14, h * 0.1, w * 0.72, h * 0.8);
+
+      // Vertical Arrestor Guide Tracks (Left & Right)
+      ctx.fillStyle = "rgba(30, 41, 59, 0.75)";
+      ctx.fillRect(w * 0.22, h * 0.12, w * 0.08, h * 0.76);
+      ctx.fillRect(w * 0.7, h * 0.12, w * 0.08, h * 0.76);
+
+      // Horizontal reinforcement C-beams
+      ctx.fillStyle = "rgba(51, 65, 85, 0.45)";
+      ctx.fillRect(w * 0.16, h * 0.22, w * 0.68, h * 0.06);
+      ctx.fillRect(w * 0.16, h * 0.71, w * 0.68, h * 0.06);
+
+      // Blueprint Station Watermark
+      ctx.fillStyle = "rgba(148, 163, 184, 0.55)";
+      ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(
+        `${bp.airframeOrSystem} • ${bp.directiveCode}`,
+        w * 0.16,
+        h * 0.07
       );
 
-      // STAGE 1: On-Device Spinal Reflex (PREFER_ON_DEVICE / ONLY_ON_DEVICE)
-      const reflexPill = await runSpinalReflexInference({
-        speaker,
-        utterance: text,
+      // Draw each physical fastener assembly (bolt bore, hex bolt head, castle nut, split cotter pin)
+      for (const node of currentNodes) {
+        const cx = (node.xPct / 100) * w;
+        const cy = (node.yPct / 100) * h;
+        const state = computeNodeState(node, policy.torqueToleranceFtLbs);
+        const isSelected = node.id === activeNodeId;
+
+        // Outer mounting flange pad
+        ctx.beginPath();
+        ctx.arc(cx, cy, 30, 0, Math.PI * 2);
+        ctx.fillStyle = "#0F172A";
+        ctx.fill();
+        ctx.lineWidth = isSelected ? 2.5 : 1.5;
+        ctx.strokeStyle =
+          state === "VERIFIED_NOMINAL"
+            ? "#10B981"
+            : state === "UNDER_TORQUED" || state === "MISSING_COTTER_PIN"
+            ? "#F59E0B"
+            : "#EF4444";
+        ctx.stroke();
+
+        if (!node.boltInstalled) {
+          // Empty dark unbolted bore hole!
+          ctx.beginPath();
+          ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+          ctx.fillStyle = "#020617";
+          ctx.fill();
+          ctx.strokeStyle = "#EF4444";
+          ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          // Draw Hexagonal 12-Point Bolt Head & Castellated Nut
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const angle = (Math.PI / 3) * i - Math.PI / 6;
+            const hx = cx + 16 * Math.cos(angle);
+            const hy = cy + 16 * Math.sin(angle);
+            if (i === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.fillStyle =
+            state === "VERIFIED_NOMINAL" ? "#1E293B" : "#334155";
+          ctx.fill();
+          ctx.strokeStyle = "#94A3B8";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Inner bolt shank circle
+          ctx.beginPath();
+          ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+          ctx.fillStyle = "#475569";
+          ctx.fill();
+
+          // If split cotter pin is installed, draw the bright stainless cotter pin crossing through the castle nut!
+          if (node.cotterPinInstalled) {
+            ctx.beginPath();
+            ctx.moveTo(cx - 20, cy - 4);
+            ctx.lineTo(cx + 20, cy + 4);
+            ctx.strokeStyle = "#34D399";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+        }
+
+        // If structural micro-fracture is present, draw jagged crack line
+        if (node.hasStructuralCrack) {
+          ctx.beginPath();
+          ctx.moveTo(cx - 26, cy - 22);
+          ctx.lineTo(cx - 12, cy - 8);
+          ctx.lineTo(cx - 18, cy + 6);
+          ctx.lineTo(cx - 5, cy + 24);
+          ctx.strokeStyle = "#EF4444";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+      }
+
+      try {
+        return canvas.toDataURL("image/png");
+      } catch {
+        return "";
+      }
+    },
+    [isWebcamActive, policy.torqueToleranceFtLbs]
+  );
+
+  /**
+   * Executes the full Bi-Cameral Hybrid Inspection Pipeline:
+   * 1. Renders physical hardware state to HTML5 <canvas> and captures PNG bitmap
+   * 2. Runs Stage 1 On-Device Multimodal Vision Reflex (`InferenceMode.PREFER_ON_DEVICE` & `ONLY_ON_DEVICE`)
+   * 3. If anomaly score >= RemoteConfig threshold, wakes Stage 2 Cloud Airworthiness Cortex (`PREFER_IN_CLOUD` + Function Calling + Search Grounding)
+   */
+  const executeBiCameralFrameScan = useCallback(
+    async (
+      bp: HardwareBlueprint,
+      currentNodes: HardwareFastenerNode[],
+      noteText: string
+    ) => {
+      setIsScanningReflex(true);
+      const snapshotPng = renderHardwareBlueprintToCanvas(
+        bp,
+        currentNodes,
+        selectedNodeId
+      );
+
+      // STAGE 1: On-Device Vision Reflex
+      const frameAudit = await runOnDeviceVisionReflex({
+        blueprint: bp,
+        nodes: currentNodes,
+        mechanicNote: noteText,
+        canvasBase64Png: snapshotPng,
         policy,
         forcedMode: activeInferenceMode,
         simulatedOffline,
       });
 
-      setReflexPills((prev) => [reflexPill, ...prev]);
-      setIsProcessingReflex(false);
+      setLatestAudit(frameAudit);
+      setAuditHistory((prev) => [frameAudit, ...prev.slice(0, 14)]);
+      setIsScanningReflex(false);
 
-      // Sync scrubbed telemetry to Cloud Firestore (with Offline IndexedDB persistence)
-      await persistHudTelemetryToFirestore(sessionId, {
-        stage: "SPINAL_REFLEX",
-        speaker: reflexPill.speaker,
-        scrubbedUtterance: reflexPill.scrubbedUtterance,
-        tacticalCategory: reflexPill.tacticalCategory,
-        tacticalBadge: reflexPill.tacticalBadge,
-        escalationScore: reflexPill.escalationScore,
-        escalateToCortex: reflexPill.escalateToCortex,
-        inferenceMode: reflexPill.inferenceModeUsed,
-        inferenceSource: reflexPill.inferenceSource,
-        latencyMs: reflexPill.latencyMs,
-        piiRedactedCount: reflexPill.piiRedactedCount,
+      // Sync to Cloud Firestore (Offline IndexedDB persistence active)
+      await persistInspectionAuditToFirestore(sessionId, {
+        stage: "VISION_REFLEX",
+        blueprintId: bp.id,
+        directiveCode: bp.directiveCode,
+        airworthinessStatus: frameAudit.airworthinessStatus,
+        flightInterlockEngaged: frameAudit.flightInterlockEngaged,
+        missingBoltCount: frameAudit.missingBoltCount,
+        missingCotterPinCount: frameAudit.missingCotterPinCount,
+        underTorquedCount: frameAudit.underTorquedCount,
+        inferenceMode: frameAudit.inferenceModeUsed,
+        inferenceSource: frameAudit.inferenceSource,
+        latencyMs: frameAudit.latencyMs,
+        itarRedactedCount: frameAudit.itarRedactedCount,
       });
 
-      // STAGE 2: Conditional Escalation to Cloud Deep Cortex (PREFER_IN_CLOUD / ONLY_IN_CLOUD)
-      const shouldEscalate =
-        !policy.strictPrivacyLock &&
+      // STAGE 2: Cloud Airworthiness Cortex + Autonomous Function Calling
+      const shouldWakeCortex =
+        !policy.strictItarPrivacyLock &&
         activeInferenceMode !== InferenceMode.ONLY_ON_DEVICE &&
-        (reflexPill.escalateToCortex ||
-          reflexPill.escalationScore >= policy.cortexEscalationThreshold);
+        frameAudit.escalateToCortex;
 
-      if (shouldEscalate) {
-        setIsProcessingCortex(true);
-        const cortexCard = await runDeepCortexVerification({
-          reflexPill,
+      if (shouldWakeCortex) {
+        setIsRunningCortex(true);
+        const cortexReport = await runCloudAirworthinessCortex({
+          frameAudit,
+          blueprint: bp,
+          nodes: currentNodes,
           policy,
           simulatedOffline,
           enableSearchGrounding,
-          multimodalNote: `Acoustic peak ${freqHz}Hz @ ${db}dB (${selectedScenario.environmentTag})`,
         });
-        setCortexCards((prev) => [cortexCard, ...prev]);
-        setIsProcessingCortex(false);
+        setLatestCortexReport(cortexReport);
+        setIsRunningCortex(false);
 
-        await persistHudTelemetryToFirestore(sessionId, {
-          stage: "DEEP_CORTEX",
-          verdict: cortexCard.verdict,
-          verdictTitle: cortexCard.verdictTitle,
-          inferenceMode: cortexCard.inferenceModeUsed,
-          inferenceSource: cortexCard.inferenceSource,
-          latencyMs: cortexCard.latencyMs,
-          reverseFallbackTriggered: cortexCard.reverseFallbackTriggered,
+        await persistInspectionAuditToFirestore(sessionId, {
+          stage: "AIRWORTHINESS_CORTEX",
+          directiveCode: cortexReport.directiveCode,
+          verdict: cortexReport.verdict,
+          headline: cortexReport.headline,
+          functionCallsExecuted: cortexReport.executedFunctionCalls.length,
+          inferenceMode: cortexReport.inferenceModeUsed,
+          inferenceSource: cortexReport.inferenceSource,
+          latencyMs: cortexReport.latencyMs,
+          reverseFallbackTriggered: cortexReport.reverseFallbackTriggered,
         });
       }
     },
@@ -357,73 +538,118 @@ export default function VerbaHudPage() {
       activeInferenceMode,
       enableSearchGrounding,
       policy,
-      selectedScenario.environmentTag,
+      renderHardwareBlueprintToCanvas,
+      selectedNodeId,
       simulatedOffline,
     ]
   );
 
-  // Auto-run first utterance on initial load so judges immediately see active telemetry
+  // Run initial scan on mount and whenever nodes/policy change
   useEffect(() => {
-    if (reflexPills.length === 0) {
-      const first = VERBAHUD_SCENARIOS[0].utterances[0];
-      processLiveUtterance(
-        first.speaker,
-        first.text,
-        first.acousticFreqHz,
-        first.acousticDb
-      );
-      setUtteranceIndex(1);
-    }
+    executeBiCameralFrameScan(selectedBlueprint, nodes, mechanicNote);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [nodes, selectedBlueprint, policy.torqueToleranceFtLbs, simulatedOffline, activeInferenceMode]);
 
-  // Auto-stream timer when judge clicks "Auto-Stream Scenario"
-  useEffect(() => {
-    if (!isAutoStreaming) return;
-    const timer = setTimeout(() => {
-      const list = selectedScenario.utterances;
-      if (utteranceIndex < list.length) {
-        const u = list[utteranceIndex];
-        processLiveUtterance(
-          u.speaker,
-          u.text,
-          u.acousticFreqHz,
-          u.acousticDb
-        );
-        setUtteranceIndex((prev) => prev + 1);
-      } else {
-        setIsAutoStreaming(false);
-      }
-    }, 2400);
-    return () => clearTimeout(timer);
-  }, [
-    isAutoStreaming,
-    utteranceIndex,
-    selectedScenario,
-    processLiveUtterance,
-  ]);
-
-  const handleStepNextUtterance = () => {
-    const list = selectedScenario.utterances;
-    const idx = utteranceIndex < list.length ? utteranceIndex : 0;
-    const u = list[idx];
-    processLiveUtterance(u.speaker, u.text, u.acousticFreqHz, u.acousticDb);
-    setUtteranceIndex((idx + 1) % list.length);
+  // Switch between the 3 Aerospace Hardware Blueprints
+  const handleSelectBlueprint = (bp: HardwareBlueprint) => {
+    setSelectedBlueprint(bp);
+    setNodes(bp.nodes);
+    setSelectedNodeId(bp.nodes[0].id);
+    setMechanicNote(bp.defaultMechanicNote);
   };
 
-  const handleSwitchScenario = (scenario: VerbaHudScenario) => {
-    setIsAutoStreaming(false);
-    setSelectedScenario(scenario);
-    setUtteranceIndex(1);
-    setReflexPills([]);
-    setCortexCards([]);
-    const first = scenario.utterances[0];
-    processLiveUtterance(
-      first.speaker,
-      first.text,
-      first.acousticFreqHz,
-      first.acousticDb
+  // Interactive Hardware Mutations on the Selected Fastener Node
+  const selectedNode =
+    nodes.find((n) => n.id === selectedNodeId) || nodes[0];
+
+  const mutateSelectedNode = (
+    updater: (n: HardwareFastenerNode) => HardwareFastenerNode
+  ) => {
+    setNodes((prev) =>
+      prev.map((n) => (n.id === selectedNode.id ? updater(n) : n))
     );
+  };
+
+  const handleToggleBolt = () => {
+    mutateSelectedNode((n) => {
+      const nextBolt = !n.boltInstalled;
+      return {
+        ...n,
+        boltInstalled: nextBolt,
+        castleNutInstalled: nextBolt,
+        cotterPinInstalled: nextBolt ? n.cotterPinInstalled : false,
+        currentTorqueFtLbs: nextBolt ? n.targetTorqueFtLbs : 0.0,
+      };
+    });
+  };
+
+  const handleToggleCotterPin = () => {
+    mutateSelectedNode((n) => ({
+      ...n,
+      boltInstalled: true,
+      castleNutInstalled: true,
+      cotterPinInstalled: !n.cotterPinInstalled,
+    }));
+  };
+
+  const handleApplyTorqueWrench = () => {
+    mutateSelectedNode((n) => ({
+      ...n,
+      boltInstalled: true,
+      castleNutInstalled: true,
+      currentTorqueFtLbs: policy.torqueToleranceFtLbs,
+    }));
+  };
+
+  const handleToggleStructuralCrack = () => {
+    mutateSelectedNode((n) => ({
+      ...n,
+      hasStructuralCrack: !n.hasStructuralCrack,
+    }));
+  };
+
+  const handleAutoFixAllFasteners = () => {
+    setNodes((prev) =>
+      prev.map((n) => ({
+        ...n,
+        boltInstalled: true,
+        castleNutInstalled: true,
+        cotterPinInstalled: true,
+        currentTorqueFtLbs: policy.torqueToleranceFtLbs,
+        hasStructuralCrack: false,
+      }))
+    );
+  };
+
+  const handleResetToNtsbDefectState = () => {
+    setNodes(selectedBlueprint.nodes);
+  };
+
+  // Live Webcam AR Stream Toggle
+  const handleToggleWebcamAr = async () => {
+    if (isWebcamActive) {
+      setIsWebcamActive(false);
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach((t) => t.stop());
+        videoRef.current.srcObject = null;
+      }
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: 640, height: 380 },
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setIsWebcamActive(true);
+    } catch {
+      // Fallback: trigger fresh canvas scan if webcam permission declined
+      executeBiCameralFrameScan(selectedBlueprint, nodes, mechanicNote);
+    }
   };
 
   const handleInitializeOnDeviceModel = async () => {
@@ -440,72 +666,6 @@ export default function VerbaHudPage() {
     setHardwareStatus(status);
   };
 
-  const handleToggleMicrophone = () => {
-    if (isMicActive) {
-      setIsMicActive(false);
-      const rec = speechRecognitionRef.current as { stop?: () => void } | null;
-      if (rec?.stop) rec.stop();
-      return;
-    }
-
-    const win = window as unknown as {
-      SpeechRecognition?: new () => {
-        continuous: boolean;
-        interimResults: boolean;
-        lang: string;
-        onresult: (e: {
-          results: ArrayLike<ArrayLike<{ transcript: string }>>;
-        }) => void;
-        onerror: () => void;
-        onend: () => void;
-        start: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        continuous: boolean;
-        interimResults: boolean;
-        lang: string;
-        onresult: (e: {
-          results: ArrayLike<ArrayLike<{ transcript: string }>>;
-        }) => void;
-        onerror: () => void;
-        onend: () => void;
-        start: () => void;
-      };
-    };
-
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      processLiveUtterance(
-        "Live Operator Mic (Simulated Fallback)",
-        "Vendor claims 99.999% uptime on account ACCT-551920 with an expiring $148 per seat discount tonight.",
-        510,
-        -10
-      );
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRec();
-      recognition.continuous = true;
-      recognition.interimResults = false;
-      recognition.lang = "en-US";
-      recognition.onresult = (event) => {
-        const lastIdx = event.results.length - 1;
-        const transcript = event.results[lastIdx][0].transcript;
-        if (transcript) {
-          processLiveUtterance("Live Operator Mic", transcript, 620, -9);
-        }
-      };
-      recognition.onerror = () => setIsMicActive(false);
-      recognition.onend = () => setIsMicActive(false);
-      recognition.start();
-      speechRecognitionRef.current = recognition;
-      setIsMicActive(true);
-    } catch {
-      setIsMicActive(false);
-    }
-  };
-
   const handleSaveCustomFirebaseConfig = (e: React.FormEvent) => {
     e.preventDefault();
     saveCustomFirebaseConfig({
@@ -520,79 +680,70 @@ export default function VerbaHudPage() {
     setShowFirebaseConfigModal(false);
   };
 
-  // Telemetry Aggregates
-  const onDeviceCount = reflexPills.filter(
-    (p) => p.inferenceSource === InferenceSource.ON_DEVICE
+  // Aggregate Telemetry Counters
+  const onDeviceFrameScans = auditHistory.filter(
+    (a) => a.inferenceSource === InferenceSource.ON_DEVICE
   ).length;
-  const cloudCount =
-    reflexPills.filter((p) => p.inferenceSource === InferenceSource.IN_CLOUD)
-      .length +
-    cortexCards.filter((c) => c.inferenceSource === InferenceSource.IN_CLOUD)
-      .length;
-  const totalPiiScrubbed = reflexPills.reduce(
-    (acc, p) => acc + p.piiRedactedCount,
+  const totalItarRedacted = auditHistory.reduce(
+    (acc, a) => acc + a.itarRedactedCount,
     0
   );
-  const totalCostSaved = reflexPills
-    .reduce((acc, p) => acc + p.estimatedCloudCostSavedUsd, 0)
+  const totalSavedUsd = auditHistory
+    .reduce((acc, a) => acc + a.estimatedCloudCostSavedUsd, 0)
     .toFixed(4);
-  const avgOnDeviceLatency =
-    reflexPills.length > 0
-      ? Math.round(
-          reflexPills.reduce((acc, p) => acc + p.latencyMs, 0) /
-            reflexPills.length
-        )
-      : 142;
+
+  const isInterlockLocked = latestAudit?.flightInterlockEngaged ?? true;
 
   return (
     <div className="min-h-screen hud-grid-bg flex flex-col justify-between">
-      {/* TOP TACTICAL AVIONICS HEADER */}
+      {/* Hidden video element for Live Webcam AR mode */}
+      <video ref={videoRef} className="hidden" playsInline muted />
+
+      {/* TOP AVIONICS & FIREBASE HYBRID AI CONTROL HEADER */}
       <header className="border-b border-slate-800/90 bg-[#070B16]/95 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          {/* Brand & Architecture Title */}
+          {/* Brand Logo & Boeing 737 Door-Plug Mission Tagline */}
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500/20 via-sky-500/20 to-purple-500/20 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-950/50">
-              <Radio className="w-5 h-5 text-emerald-400 animate-pulse" />
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500/25 via-sky-500/20 to-amber-500/20 border border-emerald-500/50 flex items-center justify-center shadow-lg shadow-emerald-950/50">
+              <Crosshair className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-bold tracking-tight text-white">
-                  Verba<span className="text-emerald-400">HUD</span>
+                  Torq<span className="text-emerald-400">ra</span>
                 </h1>
                 <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                   #BuildHybridAI 2026
                 </span>
                 <span className="hidden sm:inline-flex text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                  firebase/ai Hybrid SDK
+                  FAA AD 2024-02-51 Vision AR
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Bi-Cameral AI Engine: On-Device Spinal Reflex (Gemini Nano 4 /
-                Apple Foundation Models) + Cloud Deep Cortex
+                Vision-Guided Aircraft Door-Plug, Bolt & Cotter-Pin AR Workbench
+                • On-Device Gemini Nano 4 + Cloud Gemini Function Calling
               </p>
             </div>
           </div>
 
-          {/* Firebase Ecosystem Verification Badges */}
+          {/* Right Controls: On-Device Nano 4 Init, App Check, 0-Bar Fuselage Dead-Zone Toggle, Firebase Config */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* On-Device Hardware Status + Initialize Button */}
             <button
               onClick={handleInitializeOnDeviceModel}
-              title="Click to invoke GenerativeModel.initializeDeviceModel() in firebase/ai"
+              title="Invoke GenerativeModel.initializeDeviceModel() in firebase/ai"
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/40 text-xs transition"
             >
               <Cpu className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-slate-300 font-medium">
+              <span className="text-slate-200 font-medium">
                 {hardwareStatus.deviceModelState === "READY_ON_DEVICE"
-                  ? "Nano 4 NPU: Ready"
-                  : "Init Device Model"}
+                  ? "Nano 4 Vision NPU: Ready"
+                  : "Init On-Device Model"}
               </span>
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">
                 {hardwareStatus.downloadProgress}%
               </span>
             </button>
 
-            {/* App Check Status */}
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-xs">
               <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
               <span className="text-slate-300">App Check:</span>
@@ -601,7 +752,6 @@ export default function VerbaHudPage() {
               </span>
             </div>
 
-            {/* Offline Dead-Zone Simulator Toggle */}
             <button
               onClick={() => setSimulatedOffline((prev) => !prev)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition ${
@@ -613,17 +763,16 @@ export default function VerbaHudPage() {
               {simulatedOffline ? (
                 <>
                   <WifiOff className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Dead-Zone Offline (Active)</span>
+                  <span>0-Bar Aluminum Fuselage (Offline)</span>
                 </>
               ) : (
                 <>
                   <Wifi className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Network: Online (Simulate Offline)</span>
+                  <span>Hangar Wi-Fi: Online (Simulate 0-Bar Hull)</span>
                 </>
               )}
             </button>
 
-            {/* Firebase Project Config Button */}
             <button
               onClick={() => setShowFirebaseConfigModal(true)}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 transition"
@@ -636,7 +785,7 @@ export default function VerbaHudPage() {
           </div>
         </div>
 
-        {/* SUB-HEADER: 4-WAY FIREBASE INFERENCEMODE ROUTER + REMOTE CONFIG THRESHOLD */}
+        {/* SUB-HEADER: 4-WAY INFERENCEMODE ROUTER + REMOTE CONFIG TORQUE SPEC SLIDER */}
         <div className="border-t border-slate-800/80 bg-[#090E1D]/90">
           <div className="max-w-[1600px] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
             {/* All 4 Official Firebase AI Logic InferenceMode Switches */}
@@ -650,26 +799,18 @@ export default function VerbaHudPage() {
                   {
                     mode: InferenceMode.PREFER_ON_DEVICE,
                     label: "PREFER_ON_DEVICE",
-                    desc: "Spinal Reflex Default",
-                    color: "emerald",
                   },
                   {
                     mode: InferenceMode.ONLY_ON_DEVICE,
-                    label: "ONLY_ON_DEVICE",
-                    desc: "Zero-Trust Privacy Lock",
-                    color: "purple",
+                    label: "ONLY_ON_DEVICE (ITAR Lock)",
                   },
                   {
                     mode: InferenceMode.PREFER_IN_CLOUD,
-                    label: "PREFER_IN_CLOUD",
-                    desc: "Cortex + Offline Reverse Fallback",
-                    color: "sky",
+                    label: "PREFER_IN_CLOUD (Reverse Fallback)",
                   },
                   {
                     mode: InferenceMode.ONLY_IN_CLOUD,
                     label: "ONLY_IN_CLOUD",
-                    desc: "Search Grounded Cortex",
-                    color: "amber",
                   },
                 ] as const
               ).map((item) => {
@@ -680,8 +821,8 @@ export default function VerbaHudPage() {
                     onClick={() => setActiveInferenceMode(item.mode)}
                     className={`px-2.5 py-1 rounded-md text-xs font-mono transition flex items-center gap-1.5 border ${
                       active
-                        ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/60 shadow-sm"
-                        : "bg-slate-900/70 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700"
+                        ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/60"
+                        : "bg-slate-900/70 text-slate-400 border-slate-800 hover:text-slate-200"
                     }`}
                   >
                     <span
@@ -695,50 +836,44 @@ export default function VerbaHudPage() {
               })}
             </div>
 
-            {/* Firebase Remote Config Dynamic Escalation Threshold Slider */}
-            <div className="flex flex-wrap items-center gap-4 text-xs">
+            {/* Firebase Remote Config Torque Spec & Escalation Threshold */}
+            <div className="flex flex-wrap items-center gap-3 text-xs">
               <div className="flex items-center gap-2 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
                 <Sliders className="w-3.5 h-3.5 text-sky-400" />
                 <span className="text-slate-400 font-mono text-[11px]">
                   RemoteConfig{" "}
-                  <code className="text-sky-300">
-                    cortex_escalation_threshold
-                  </code>
-                  :
+                  <code className="text-sky-300">torque_tolerance_ft_lbs</code>:
                 </span>
                 <input
                   type="range"
-                  min={0.3}
-                  max={0.95}
-                  step={0.02}
-                  value={policy.cortexEscalationThreshold}
+                  min={25}
+                  max={60}
+                  step={1}
+                  value={policy.torqueToleranceFtLbs}
                   onChange={(e) =>
                     setPolicy((prev) => ({
                       ...prev,
-                      cortexEscalationThreshold: parseFloat(e.target.value),
+                      torqueToleranceFtLbs: parseFloat(e.target.value),
                       source: "user_override",
                     }))
                   }
-                  className="w-24 accent-sky-400 cursor-pointer"
+                  className="w-20 accent-sky-400 cursor-pointer"
                 />
-                <span className="font-mono font-bold text-sky-300 w-9 text-right">
-                  {policy.cortexEscalationThreshold.toFixed(2)}
+                <span className="font-mono font-bold text-sky-300">
+                  {policy.torqueToleranceFtLbs.toFixed(0)} ft-lbs
                 </span>
               </div>
 
-              {/* Live Cost & Latency HUD Metrics */}
-              <div className="hidden xl:flex items-center gap-3 font-mono text-[11px]">
+              <div className="hidden xl:flex items-center gap-2 font-mono text-[11px]">
                 <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-                  ⚡ On-Device: {onDeviceCount} ticks ({avgOnDeviceLatency}ms avg)
-                </span>
-                <span className="px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/30">
-                  ☁️ Cloud Cortex: {cloudCount} escalations
+                  ⚡ On-Device Vision Scans: {onDeviceFrameScans} (
+                  {latestAudit?.latencyMs || 134}ms)
                 </span>
                 <span className="px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/30">
-                  🛡️ PII Scrubbed Locally: {totalPiiScrubbed}
+                  🛡️ ITAR/Badges Scrubbed: {totalItarRedacted}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-500/40">
-                  💰 Saved: ${totalCostSaved}
+                  💰 Saved: ${totalSavedUsd}
                 </span>
               </div>
             </div>
@@ -746,523 +881,624 @@ export default function VerbaHudPage() {
         </div>
       </header>
 
-      {/* MAIN 3-COLUMN FIGHTER-JET BI-CAMERAL WORKSPACE */}
-      <main className="max-w-[1600px] w-full mx-auto px-4 py-5 flex-1 flex flex-col gap-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* COLUMN 1 (4 COLS): LIVE STREAM INGESTION, SCENARIOS & ACOUSTIC FFT */}
-          <section className="lg:col-span-4 flex flex-col gap-4">
-            {/* Scenario Selector Card */}
-            <div className="rounded-xl bg-[#0B1120]/95 border border-slate-800 p-4 shadow-xl">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-emerald-400" />
-                  <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
-                    1. Live Stream & Acoustic Ingestion
-                  </h2>
-                </div>
-                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
-                  {selectedScenario.badge}
+      {/* MAIN WORKSPACE: 7-COL INTERACTIVE AR HARDWARE CANVAS + 5-COL BI-CAMERAL AI INSPECTOR */}
+      <main className="max-w-[1600px] w-full mx-auto px-4 py-4 flex-1 flex flex-col gap-4">
+        {/* PHYSICAL FLIGHT-RELEASE INTERLOCK BANNER (CONTROLLED AUTONOMOUSLY BY FIREBASE AI LOGIC) */}
+        <div
+          className={`rounded-xl p-3.5 border flex flex-wrap items-center justify-between gap-3 transition-all ${
+            isInterlockLocked
+              ? "bg-red-950/40 border-red-500/60 shadow-lg shadow-red-950/30"
+              : "bg-emerald-950/40 border-emerald-500/60 shadow-lg shadow-emerald-950/30"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div
+              className={`h-10 w-10 rounded-lg flex items-center justify-center border ${
+                isInterlockLocked
+                  ? "bg-red-500/20 border-red-500/50 text-red-300"
+                  : "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+              }`}
+            >
+              {isInterlockLocked ? (
+                <Lock className="w-5 h-5 animate-pulse" />
+              ) : (
+                <Unlock className="w-5 h-5" />
+              )}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`text-xs font-mono font-bold uppercase px-2 py-0.5 rounded ${
+                    isInterlockLocked
+                      ? "bg-red-500/25 text-red-200 border border-red-500/40"
+                      : "bg-emerald-500/25 text-emerald-200 border border-emerald-500/40"
+                  }`}
+                >
+                  {isInterlockLocked
+                    ? `FLIGHT-RELEASE INTERLOCK: LOCKED — DO NOT DISPATCH (${selectedBlueprint.directiveCode})`
+                    : `FLIGHT-RELEASE INTERLOCK: UNLOCKED — AIRWORTHY VERIFIED (${selectedBlueprint.directiveCode})`}
+                </span>
+                <span className="text-xs font-mono text-slate-300">
+                  {latestAudit?.verifiedCount || 0}/
+                  {latestAudit?.totalNodesScanned || nodes.length} Fasteners
+                  Verified
                 </span>
               </div>
+              <p className="text-xs text-slate-200 mt-1">
+                {latestAudit?.immediateHangarCommand}
+              </p>
+            </div>
+          </div>
 
-              {/* 3 Interactive Scenarios */}
-              <div className="grid grid-cols-1 gap-2 mb-3">
-                {VERBAHUD_SCENARIOS.map((scen) => {
-                  const active = scen.id === selectedScenario.id;
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleResetToNtsbDefectState}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+              <span>Simulate NTSB Missing-Bolt Defect</span>
+            </button>
+            <button
+              onClick={handleAutoFixAllFasteners}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md transition"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span>Install & Torque All Fasteners (45 ft-lbs + Pins)</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* LEFT 7 COLUMNS: INTERACTIVE AIRCRAFT DOOR-PLUG & HARDWARE AR WORKBENCH CANVAS */}
+          <section className="lg:col-span-7 flex flex-col gap-4">
+            {/* Blueprint Selector Bar */}
+            <div className="rounded-xl bg-[#0B1120]/95 border border-slate-800 p-3.5 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                  <Crosshair className="w-4 h-4 text-emerald-400" />
+                  1. Select Critical Airframe / Hardware Assembly Blueprint
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setShowSchematicVectors((prev) => !prev)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono border transition ${
+                      showSchematicVectors
+                        ? "bg-sky-500/20 text-sky-200 border-sky-400/50"
+                        : "bg-slate-900 text-slate-400 border-slate-800"
+                    }`}
+                  >
+                    {showSchematicVectors
+                      ? "AR Repair Vectors: ON"
+                      : "AR Repair Vectors: OFF"}
+                  </button>
+                  <button
+                    onClick={handleToggleWebcamAr}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border transition ${
+                      isWebcamActive
+                        ? "bg-red-500/25 border-red-400 text-red-200"
+                        : "bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200"
+                    }`}
+                  >
+                    {isWebcamActive ? (
+                      <>
+                        <CameraOff className="w-3.5 h-3.5 text-red-400" />
+                        <span>Stop Webcam AR</span>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Live Webcam AR Overlay</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                {TORQRA_BLUEPRINTS.map((bp) => {
+                  const active = bp.id === selectedBlueprint.id;
                   return (
                     <button
-                      key={scen.id}
-                      onClick={() => handleSwitchScenario(scen)}
+                      key={bp.id}
+                      onClick={() => handleSelectBlueprint(bp)}
                       className={`text-left p-2.5 rounded-lg border transition ${
                         active
                           ? "bg-emerald-500/15 border-emerald-500/60 text-white"
-                          : "bg-slate-900/70 border-slate-800/90 text-slate-300 hover:border-slate-700"
+                          : "bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700"
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold">
-                          {scen.title}
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold truncate">
+                          {bp.title}
                         </span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                          {scen.domain}
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 shrink-0">
+                          {bp.directiveCode}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                        {scen.subtitle}
+                        {bp.hangarEnvironment}
                       </p>
                     </button>
                   );
                 })}
               </div>
-
-              {/* Playback & Live Mic Controls */}
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => setIsAutoStreaming((prev) => !prev)}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition ${
-                    isAutoStreaming
-                      ? "bg-amber-500/20 border-amber-400 text-amber-200"
-                      : "bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400"
-                  }`}
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>{isAutoStreaming ? "Pause Stream" : "Auto-Stream"}</span>
-                </button>
-
-                <button
-                  onClick={handleStepNextUtterance}
-                  disabled={isProcessingReflex}
-                  className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition"
-                >
-                  <SkipForward className="w-3.5 h-3.5" />
-                  <span>Step Next</span>
-                </button>
-
-                <button
-                  onClick={handleToggleMicrophone}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition ${
-                    isMicActive
-                      ? "bg-red-500/25 border-red-400 text-red-200 animate-pulse"
-                      : "bg-slate-900 hover:bg-slate-800 text-slate-200 border-slate-700"
-                  }`}
-                >
-                  {isMicActive ? (
-                    <>
-                      <MicOff className="w-3.5 h-3.5 text-red-400" />
-                      <span>Stop Mic</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Live Mic</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </div>
 
-            {/* Real-Time Acoustic FFT Spectrogram & Waveform Oscilloscope */}
-            <div className="rounded-xl bg-[#0B1120]/95 border border-slate-800 p-4 shadow-xl">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-mono uppercase text-slate-400 flex items-center gap-1.5">
-                  <Radio className="w-3.5 h-3.5 text-emerald-400" />
-                  Acoustic FFT & Cadence Oscilloscope
-                </span>
-                <div className="flex items-center gap-2 font-mono text-[11px]">
-                  <span
-                    className={`px-2 py-0.5 rounded ${
-                      dominantFreqHz >= 3000
-                        ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                        : "bg-slate-800 text-emerald-300"
-                    }`}
-                  >
-                    Peak: {dominantFreqHz} Hz
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-sky-300">
-                    {acousticPeakDb} dB
-                  </span>
+            {/* Interactive HTML5 <canvas> + AR Laser Targeting Reticle Viewport */}
+            <div className="rounded-xl bg-[#0B1120]/95 border border-slate-800 p-4 shadow-xl flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <span>{selectedBlueprint.title}</span>
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-sky-300">
+                      Click Any Fastener Node on Canvas to Inspect / Mutate
+                    </span>
+                  </h2>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {selectedBlueprint.realWorldIncidentSummary}
+                  </p>
                 </div>
+                {isScanningReflex && (
+                  <span className="text-xs font-mono text-emerald-300 flex items-center gap-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    Scanning Canvas Bitmap...
+                  </span>
+                )}
               </div>
 
-              {/* 28-Band Animated Spectrogram Bars */}
-              <div className="h-24 bg-[#050811] rounded-lg border border-slate-800/90 p-2.5 flex items-end justify-between gap-1">
-                {fftBars.map((val, idx) => {
-                  const isHighFreqSpike = dominantFreqHz >= 3000 && idx > 17;
+              {/* INTERACTIVE VIEWPORT CONTAINER */}
+              <div className="relative w-full h-[380px] rounded-xl overflow-hidden border border-slate-700/80 bg-[#050811] select-none">
+                {/* Real HTML5 Canvas generating ImageBitmapSource for firebase/ai */}
+                <canvas
+                  ref={canvasRef}
+                  width={760}
+                  height={380}
+                  className="w-full h-full object-cover"
+                />
+
+                {/* Interactive AR Laser Bounding Reticles Overlaid on Each Fastener Coordinate */}
+                {nodes.map((node) => {
+                  const state = computeNodeState(
+                    node,
+                    policy.torqueToleranceFtLbs
+                  );
+                  const isSelected = node.id === selectedNode.id;
+                  const isNominal = state === "VERIFIED_NOMINAL";
+                  const isCritical =
+                    state === "MISSING_RETENTION_BOLT" ||
+                    state === "STRUCTURAL_FRACTURE";
+
                   return (
-                    <div
-                      key={idx}
-                      style={{ height: `${val}%` }}
-                      className={`flex-1 rounded-t transition-all duration-300 ${
-                        isHighFreqSpike
-                          ? "bg-gradient-to-t from-amber-500 to-red-400"
-                          : "bg-gradient-to-t from-emerald-600/80 to-sky-400/90"
-                      }`}
-                    />
+                    <button
+                      key={node.id}
+                      onClick={() => setSelectedNodeId(node.id)}
+                      style={{
+                        left: `${node.xPct}%`,
+                        top: `${node.yPct}%`,
+                      }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 group focus:outline-none"
+                    >
+                      {/* Pulsing Laser Target Ring */}
+                      <div
+                        className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${
+                          isSelected
+                            ? "scale-110 ring-2 ring-white/80"
+                            : "hover:scale-105"
+                        } ${
+                          isNominal
+                            ? "border-2 border-emerald-400/80 bg-emerald-500/10"
+                            : isCritical
+                            ? "border-2 border-dashed border-red-500 bg-red-500/20 animate-pulse"
+                            : "border-2 border-amber-400 bg-amber-500/15"
+                        }`}
+                      >
+                        <div className="text-center">
+                          <span
+                            className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded block ${
+                              isNominal
+                                ? "bg-emerald-950/90 text-emerald-300"
+                                : isCritical
+                                ? "bg-red-950/90 text-red-200"
+                                : "bg-amber-950/90 text-amber-200"
+                            }`}
+                          >
+                            {node.code}
+                          </span>
+                          <span className="text-[9px] font-mono text-white bg-black/75 px-1 rounded mt-0.5 block">
+                            {node.boltInstalled
+                              ? `${node.currentTorqueFtLbs.toFixed(0)} ft-lb`
+                              : "NO BOLT"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Cloud Cortex AR Repair Vector Overlay Callout */}
+                      {showSchematicVectors && !isNominal && (
+                        <div className="absolute left-20 top-1/2 -translate-y-1/2 w-48 p-2 rounded-lg bg-[#050811]/95 border border-sky-400/70 text-left shadow-xl pointer-events-none z-10">
+                          <div className="text-[9px] font-mono uppercase text-sky-400 font-bold">
+                            ⚡ AR Repair Schematic
+                          </div>
+                          <div className="text-[10px] font-semibold text-white truncate">
+                            {node.partNumber}
+                          </div>
+                          <div className="text-[9px] font-mono text-amber-300 mt-0.5">
+                            {!node.boltInstalled
+                              ? `Insert Bolt -> Torque ${policy.torqueToleranceFtLbs} ft-lb`
+                              : !node.cotterPinInstalled
+                              ? "Insert MS24665 Split Cotter Pin"
+                              : `Re-Torque to ${policy.torqueToleranceFtLbs} ft-lb`}
+                          </div>
+                        </div>
+                      )}
+                    </button>
                   );
                 })}
-              </div>
-              <div className="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
-                <span>60 Hz (Voice Fundamental)</span>
-                <span>1.5 kHz (Formant)</span>
-                <span>4.2 kHz (Bearing Harmonic)</span>
-              </div>
-            </div>
 
-            {/* Custom Utterance & Zero-Trust PII Redaction Test Box */}
-            <div className="rounded-xl bg-[#0B1120]/95 border border-slate-800 p-4 shadow-xl flex-1 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-purple-400" />
-                    Inject Custom Utterance / PII Vault Test
+                {/* Bottom-Left HUD Telemetry Watermark */}
+                <div className="absolute bottom-2.5 left-3 right-3 flex flex-wrap items-center justify-between pointer-events-none text-[10px] font-mono">
+                  <span className="px-2 py-1 rounded bg-black/80 text-emerald-300 border border-emerald-500/30">
+                    ON-DEVICE VISION NPU: HTML5 Canvas ImageBitmap (760x380) •{" "}
+                    {latestAudit?.inferenceSource === InferenceSource.ON_DEVICE
+                      ? "InferenceSource.ON_DEVICE"
+                      : "InferenceSource.IN_CLOUD"}
                   </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                    ONLY_ON_DEVICE Scrub
+                  <span className="px-2 py-1 rounded bg-black/80 text-sky-300 border border-sky-500/30">
+                    {selectedBlueprint.hangarEnvironment}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 mb-2.5">
-                  Test how <code className="text-purple-300">ONLY_ON_DEVICE</code>{" "}
-                  scrubs SSNs, cards, MRNs, or API keys locally before the Spinal
-                  Reflex & Cloud Cortex process the claim:
-                </p>
-
-                <input
-                  type="text"
-                  value={customSpeaker}
-                  onChange={(e) => setCustomSpeaker(e.target.value)}
-                  placeholder="Speaker Name / Role"
-                  className="w-full mb-2 px-3 py-1.5 rounded-lg bg-[#050811] border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
-                />
-                <textarea
-                  rows={3}
-                  value={customUtterance}
-                  onChange={(e) => setCustomUtterance(e.target.value)}
-                  placeholder="e.g., Patient MRN-992814 (SSN 419-22-8810) quoted $148/seat with 99.999% uptime guarantee expiring tonight..."
-                  className="w-full px-3 py-2 rounded-lg bg-[#050811] border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
-                />
               </div>
 
-              <div className="flex items-center gap-2 mt-3">
-                <button
-                  onClick={() => {
-                    const sample =
-                      "Patient MRN-774120 (SSN 512-44-9102) on account ACCT-99102 reported a 4.2kHz bearing harmonic spike and claimed 99.999% SLA uptime.";
-                    setCustomUtterance(sample);
-                    processLiveUtterance(customSpeaker, sample, 4200, -4);
-                  }}
-                  className="px-2.5 py-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-200 text-xs font-medium transition"
-                >
-                  Load PII + Anomaly Sample
-                </button>
-                <button
-                  onClick={() => {
-                    if (!customUtterance.trim()) return;
-                    processLiveUtterance(customSpeaker, customUtterance, 540, -11);
-                    setCustomUtterance("");
-                  }}
-                  className="flex-1 py-2 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition"
-                >
-                  Run Bi-Cameral Inference
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* COLUMN 2 (4 COLS): STAGE 1 — ON-DEVICE SPINAL REFLEX HUD */}
-          <section className="lg:col-span-4 rounded-xl bg-[#0B1120]/95 border border-emerald-500/30 p-4 shadow-xl flex flex-col h-[690px]">
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-emerald-400" />
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-white">
-                    2. Stage 1: On-Device Spinal Reflex
-                  </h2>
-                </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Delta-Driven Sequential Loop •{" "}
-                  <code className="text-emerald-300">
-                    InferenceMode.{activeInferenceMode.toUpperCase()}
-                  </code>
-                </p>
-              </div>
-              <div className="text-right font-mono">
-                <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 block">
-                  $0.00 / tick
-                </span>
-                <span className="text-[10px] text-slate-400">
-                  Schema.object() JSON
-                </span>
-              </div>
-            </div>
-
-            {isProcessingReflex && (
-              <div className="mb-3 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-xs text-emerald-200 animate-pulse">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                <span>
-                  Executing On-Device Spinal Reflex & Zero-Trust PII Guard...
-                </span>
-              </div>
-            )}
-
-            {/* Stream of Sub-Second Reflex HUD Pills */}
-            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-              {reflexPills.map((pill) => {
-                const isOnDevice =
-                  pill.inferenceSource === InferenceSource.ON_DEVICE;
-                return (
-                  <div
-                    key={pill.id}
-                    className="rounded-lg bg-[#060A15] border border-slate-800/90 hover:border-emerald-500/40 p-3.5 transition"
-                  >
-                    {/* Top Meta Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-                      <span className="text-[11px] font-semibold text-slate-300">
-                        {pill.speaker}
-                      </span>
-                      <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                        <span
-                          className={`px-2 py-0.5 rounded border ${
-                            isOnDevice
-                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
-                              : "bg-sky-500/15 text-sky-300 border-sky-500/40"
-                          }`}
-                        >
-                          {isOnDevice
-                            ? "⚡ ON_DEVICE (Nano 4)"
-                            : "☁️ IN_CLOUD Fallback"}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">
-                          {pill.latencyMs}ms
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Scrubbed Utterance & Local PII Redaction Proof */}
-                    <p className="text-xs text-slate-200 bg-slate-900/70 p-2 rounded border border-slate-800/80 font-mono leading-relaxed mb-2.5">
-                      &ldquo;{pill.scrubbedUtterance}&rdquo;
-                    </p>
-
-                    {pill.piiRedactedCount > 0 && (
-                      <div className="mb-2.5 px-2.5 py-1.5 rounded bg-purple-500/15 border border-purple-500/40 flex items-center justify-between text-[11px] text-purple-200">
-                        <span className="flex items-center gap-1.5">
-                          <EyeOff className="w-3.5 h-3.5 text-purple-400" />
-                          <span>
-                            Scrubbed {pill.piiRedactedCount} secret(s) via{" "}
-                            <code>ONLY_ON_DEVICE</code>
-                          </span>
-                        </span>
-                        <span className="font-mono text-[10px] text-purple-300">
-                          {pill.piiTypesFound.join(", ")}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Tactical Classification Pill & Confidence */}
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40">
-                          {pill.tacticalBadge}
-                        </span>
-                        <span className="text-[10px] font-mono text-slate-400">
-                          ({Math.round(pill.confidence * 100)}% conf)
-                        </span>
-                      </div>
-                      <span
-                        className={`text-[10px] font-mono px-2 py-0.5 rounded ${
-                          pill.escalateToCortex
-                            ? "bg-sky-500/20 text-sky-300 border border-sky-500/40"
-                            : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/30"
-                        }`}
-                      >
-                        {pill.escalateToCortex
-                          ? "↗ Escalated to Cortex"
-                          : "✓ Resolved On-Device"}
-                      </span>
-                    </div>
-
-                    {/* Escalation Thermometer vs Firebase Remote Config Threshold */}
-                    <div className="mb-2.5">
-                      <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
-                        <span>
-                          Escalation Score: {pill.escalationScore.toFixed(2)}
-                        </span>
-                        <span>
-                          RemoteConfig Threshold:{" "}
-                          {policy.cortexEscalationThreshold.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden relative">
-                        <div
-                          style={{
-                            width: `${Math.min(100, pill.escalationScore * 100)}%`,
-                          }}
-                          className={`h-full rounded-full ${
-                            pill.escalateToCortex
-                              ? "bg-gradient-to-r from-emerald-400 to-sky-400"
-                              : "bg-emerald-500"
-                          }`}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Immediate Sub-Second Counter-Move Hint */}
-                    <div className="p-2 rounded bg-emerald-950/30 border border-emerald-500/25 text-xs text-emerald-200">
-                      <span className="font-mono text-[10px] uppercase text-emerald-400 block mb-0.5">
-                        ⚡ Sub-Second Reflex Counter-Move:
-                      </span>
-                      {pill.counterMoveHint}
-                    </div>
+              {/* Selected Fastener Physical Wrench & Cotter-Pin Controls */}
+              <div className="rounded-lg bg-[#060A15] border border-slate-800 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      Selected Node: {selectedNode.code}
+                    </span>
+                    <span className="text-xs font-semibold text-white">
+                      {selectedNode.label}
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400">
+                      (Part #{selectedNode.partNumber})
+                    </span>
                   </div>
-                );
-              })}
+                  <span className="text-[11px] font-mono text-sky-300">
+                    {selectedNode.faaReference}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button
+                    onClick={handleToggleBolt}
+                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
+                      selectedNode.boltInstalled
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200 hover:bg-red-500/20 hover:border-red-500/40 hover:text-red-200"
+                        : "bg-red-500/25 border-red-500 text-red-200 hover:bg-emerald-500/20"
+                    }`}
+                  >
+                    <Wrench className="w-3.5 h-3.5" />
+                    <span>
+                      {selectedNode.boltInstalled
+                        ? "Bolt: INSTALLED (Pull)"
+                        : "Bolt: MISSING (Install)"}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={handleToggleCotterPin}
+                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
+                      selectedNode.cotterPinInstalled
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200"
+                        : "bg-amber-500/20 border-amber-500/50 text-amber-200"
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>
+                      {selectedNode.cotterPinInstalled
+                        ? "Cotter Pin: LOCKED"
+                        : "Cotter Pin: MISSING"}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={handleApplyTorqueWrench}
+                    className="py-2 px-2.5 rounded-lg text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 transition flex items-center justify-center gap-1.5"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-sky-400" />
+                    <span>
+                      Torque to {policy.torqueToleranceFtLbs.toFixed(0)} ft-lbs
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={handleToggleStructuralCrack}
+                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
+                      selectedNode.hasStructuralCrack
+                        ? "bg-red-500/25 border-red-400 text-red-200"
+                        : "bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300"
+                    }`}
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                    <span>
+                      {selectedNode.hasStructuralCrack
+                        ? "Clear Fatigue Crack"
+                        : "Inject Fatigue Crack"}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Stage 0 Zero-Trust ITAR & Mechanic Badge Input */}
+                <div className="mt-3 pt-2.5 border-t border-slate-800/90 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-mono text-purple-300 flex items-center gap-1">
+                    <EyeOff className="w-3.5 h-3.5 text-purple-400" />
+                    Stage 0 <code>ONLY_ON_DEVICE</code> ITAR Guard:
+                  </span>
+                  <input
+                    type="text"
+                    value={mechanicNote}
+                    onChange={(e) => setMechanicNote(e.target.value)}
+                    className="flex-1 min-w-[240px] px-2.5 py-1 rounded bg-[#050811] border border-slate-800 text-xs font-mono text-slate-200"
+                  />
+                  <button
+                    onClick={() =>
+                      executeBiCameralFrameScan(
+                        selectedBlueprint,
+                        nodes,
+                        mechanicNote
+                      )
+                    }
+                    className="px-3 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition"
+                  >
+                    Re-Scan Canvas Frame
+                  </button>
+                </div>
+              </div>
             </div>
           </section>
 
-          {/* COLUMN 3 (4 COLS): STAGE 2 — CLOUD DEEP CORTEX & REVERSE FALLBACK HUD */}
-          <section className="lg:col-span-4 rounded-xl bg-[#0B1120]/95 border border-sky-500/30 p-4 shadow-xl flex flex-col h-[690px]">
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Cloud className="w-4 h-4 text-sky-400" />
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-white">
-                    3. Stage 2: Cloud Deep Cortex
-                  </h2>
+          {/* RIGHT 5 COLUMNS: STAGE 1 ON-DEVICE VISION REFLEX + STAGE 2 CLOUD AIRWORTHINESS CORTEX */}
+          <section className="lg:col-span-5 flex flex-col gap-4">
+            {/* STAGE 1 CARD: ON-DEVICE MULTIMODAL VISION REFLEX */}
+            <div className="rounded-xl bg-[#0B1120]/95 border border-emerald-500/35 p-4 shadow-xl">
+              <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-800">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-emerald-400" />
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+                      2. Stage 1: On-Device Vision Reflex
+                    </h2>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Multimodal <code>ImageBitmapSource</code> •{" "}
+                    <code className="text-emerald-300">
+                      InferenceMode.{activeInferenceMode.toUpperCase()}
+                    </code>
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Triggered only when Reflex Score &ge;{" "}
-                  <code className="text-sky-300">
-                    {policy.cortexEscalationThreshold.toFixed(2)}
-                  </code>{" "}
-                  •{" "}
-                  <code className="text-sky-300">
-                    {enableSearchGrounding ? "PREFER_IN_CLOUD + Search" : "PREFER_IN_CLOUD"}
-                  </code>
-                </p>
+                {latestAudit && (
+                  <div className="text-right font-mono">
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 block">
+                      {latestAudit.inferenceSource === InferenceSource.ON_DEVICE
+                        ? "⚡ ON_DEVICE (Nano 4)"
+                        : "☁️ IN_CLOUD"}
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {latestAudit.latencyMs}ms • $0.00
+                    </span>
+                  </div>
+                )}
               </div>
-              <button
-                onClick={() => setEnableSearchGrounding((prev) => !prev)}
-                className={`text-[10px] font-mono px-2 py-1 rounded border transition ${
-                  enableSearchGrounding
-                    ? "bg-sky-500/20 text-sky-200 border-sky-400/50"
-                    : "bg-slate-900 text-slate-400 border-slate-800"
-                }`}
-              >
-                {enableSearchGrounding ? "Search Grounding: ON" : "Search Grounding: OFF"}
-              </button>
+
+              {latestAudit && (
+                <div className="space-y-2.5">
+                  {/* Local ITAR / Mechanic Badge Scrub Proof */}
+                  <div className="p-2 rounded bg-purple-950/30 border border-purple-500/35 text-[11px]">
+                    <div className="flex items-center justify-between text-purple-200 font-semibold mb-0.5">
+                      <span className="flex items-center gap-1">
+                        <EyeOff className="w-3.5 h-3.5 text-purple-400" />
+                        Scrubbed {latestAudit.itarRedactedCount} ITAR / A&P
+                        Identifier(s) Locally (`ONLY_ON_DEVICE`)
+                      </span>
+                      <span className="font-mono text-[10px] text-purple-300">
+                        {latestAudit.itarTypesFound.join(", ")}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[10px] text-slate-300 truncate">
+                      &ldquo;{latestAudit.scrubbedMechanicNote}&rdquo;
+                    </p>
+                  </div>
+
+                  {/* Per-Fastener On-Device Vision Bounding Table */}
+                  <div className="space-y-1.5">
+                    {latestAudit.reticles.map((ret) => (
+                      <div
+                        key={ret.nodeId}
+                        onClick={() => setSelectedNodeId(ret.nodeId)}
+                        className="px-2.5 py-1.5 rounded bg-[#060A15] border border-slate-800/90 hover:border-slate-700 flex items-center justify-between text-xs cursor-pointer transition"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <span
+                            style={{ backgroundColor: ret.colorHex }}
+                            className="w-2 h-2 rounded-full shrink-0"
+                          />
+                          <span className="font-mono font-bold text-white">
+                            {ret.code}
+                          </span>
+                          <span className="text-slate-300 truncate text-[11px]">
+                            {ret.actionRequired}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10px] text-slate-400 shrink-0 ml-2">
+                          {ret.torqueReadout}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Escalation Score Bar vs Firebase Remote Config Threshold */}
+                  <div className="pt-1">
+                    <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+                      <span>
+                        Vision Anomaly Score:{" "}
+                        {latestAudit.escalationScore.toFixed(2)}
+                      </span>
+                      <span>
+                        RemoteConfig Threshold:{" "}
+                        {policy.cortexEscalationThreshold.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            latestAudit.escalationScore * 100
+                          )}%`,
+                        }}
+                        className={`h-full ${
+                          latestAudit.escalateToCortex
+                            ? "bg-gradient-to-r from-amber-400 to-red-500"
+                            : "bg-emerald-500"
+                        }`}
+                      />
+                    </div>
+                    <p className="text-[10px] font-mono text-slate-400 mt-1">
+                      {latestAudit.escalationReason}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {isProcessingCortex && (
-              <div className="mb-3 p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center gap-2 text-xs text-sky-200 animate-pulse">
-                <Sparkles className="w-3.5 h-3.5 animate-spin text-sky-400" />
-                <span>
-                  Deep Cortex Fact-Checking & Cross-Referencing Schematics...
-                </span>
-              </div>
-            )}
+            {/* STAGE 2 CARD: CLOUD AIRWORTHINESS CORTEX + FUNCTION CALLING + GOOGLE SEARCH GROUNDING */}
+            <div className="rounded-xl bg-[#0B1120]/95 border border-sky-500/35 p-4 shadow-xl flex-1 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-800">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Cloud className="w-4 h-4 text-sky-400" />
+                      <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+                        3. Stage 2: Cloud Airworthiness Cortex
+                      </h2>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      <code>FunctionDeclarationsTool</code> +{" "}
+                      <code>GoogleSearchTool</code> +{" "}
+                      <code>PREFER_IN_CLOUD</code>
+                    </p>
+                  </div>
 
-            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-              {cortexCards.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center p-6 border border-dashed border-slate-800 rounded-lg">
-                  <Cloud className="w-8 h-8 text-slate-600 mb-2" />
-                  <p className="text-xs font-medium text-slate-300">
-                    Deep Cortex Asleep ($0 Cloud Tokens Spent)
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1 max-w-xs">
-                    The Cloud Deep Cortex only wakes when the On-Device Spinal
-                    Reflex flags an anomaly above the Firebase Remote Config
-                    threshold ({policy.cortexEscalationThreshold.toFixed(2)}).
-                  </p>
+                  {latestCortexReport && (
+                    <span
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                        latestCortexReport.reverseFallbackTriggered
+                          ? "bg-amber-500/20 text-amber-200 border-amber-500/40"
+                          : "bg-sky-500/20 text-sky-300 border-sky-500/40"
+                      }`}
+                    >
+                      {latestCortexReport.reverseFallbackTriggered
+                        ? "⚡ Reverse Offline Fallback -> Nano 4"
+                        : `☁️ IN_CLOUD (${latestCortexReport.latencyMs}ms)`}
+                    </span>
+                  )}
                 </div>
-              ) : (
-                cortexCards.map((card) => (
-                  <div
-                    key={card.id}
-                    className="rounded-lg bg-[#060A15] border border-sky-500/35 p-3.5 shadow-lg space-y-2.5"
-                  >
-                    {/* Header Badge & Reverse Fallback Indicator */}
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+
+                {isRunningCortex && (
+                  <div className="mb-2.5 p-2 rounded bg-sky-500/10 border border-sky-500/30 flex items-center gap-2 text-xs text-sky-200 animate-pulse">
+                    <Sparkles className="w-3.5 h-3.5 animate-spin text-sky-400" />
+                    <span>
+                      Executing Firebase AI Logic Function Calls & FAA AD Search
+                      Grounding...
+                    </span>
+                  </div>
+                )}
+
+                {latestCortexReport && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
                       <span
                         className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
-                          card.verdict === "CRITICAL_FAULT_PROTOCOL"
+                          latestCortexReport.verdict ===
+                          "GROUND_STOP_MANDATORY"
                             ? "bg-red-500/20 text-red-300 border-red-500/40"
-                            : "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                            : latestCortexReport.verdict ===
+                              "TORQUE_REWORK_REQUIRED"
+                            ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                            : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                         }`}
                       >
-                        {card.verdict}
+                        {latestCortexReport.verdict}
                       </span>
-                      <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                        <span
-                          className={`px-2 py-0.5 rounded border ${
-                            card.reverseFallbackTriggered
-                              ? "bg-amber-500/20 text-amber-200 border-amber-500/40"
-                              : "bg-sky-500/20 text-sky-300 border-sky-500/40"
-                          }`}
-                        >
-                          {card.reverseFallbackTriggered
-                            ? "⚡ PREFER_IN_CLOUD -> ON_DEVICE Fallback"
-                            : "☁️ IN_CLOUD (Gemini 2.5 Flash)"}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-900 text-slate-300">
-                          {card.latencyMs}ms
-                        </span>
-                      </div>
+                      <span className="text-[11px] font-mono text-sky-300">
+                        {latestCortexReport.directiveCode}
+                      </span>
                     </div>
-
-                    <h3 className="text-xs font-bold text-white leading-snug">
-                      {card.verdictTitle}
-                    </h3>
 
                     <p className="text-xs text-slate-300 leading-relaxed">
-                      {card.deepAnalysis}
+                      {latestCortexReport.engineeringAnalysis}
                     </p>
 
-                    {/* Word-for-Word Operator Script / Command Protocol */}
-                    <div className="p-2.5 rounded-lg bg-sky-950/40 border border-sky-500/40 text-xs text-sky-100">
-                      <span className="font-mono text-[10px] uppercase text-sky-400 block mb-1">
-                        🎯 Tactical Operator Script / Protocol:
-                      </span>
-                      <p className="font-medium leading-relaxed">
-                        {card.recommendedCounterScript}
-                      </p>
-                    </div>
-
-                    {/* Structured Action Checklist */}
-                    {card.structuredChecklist.length > 0 && (
-                      <div className="space-y-1.5 pt-1">
-                        <span className="text-[10px] font-mono uppercase text-slate-400">
-                          Verified Action Checklist (Synced to Firestore):
-                        </span>
-                        {card.structuredChecklist.map((item, i) => (
+                    {/* Autonomous Function Calls Executed by firebase/ai */}
+                    <div className="rounded-lg bg-[#050811] border border-slate-800 p-2.5 space-y-1.5">
+                      <div className="text-[10px] font-mono uppercase text-sky-400 font-bold">
+                        ⚙️ Autonomous Function Calls Executed (firebase/ai):
+                      </div>
+                      {latestCortexReport.executedFunctionCalls
+                        .slice(0, 3)
+                        .map((fn, idx) => (
                           <div
-                            key={i}
-                            className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-slate-900/90 border border-slate-800 text-[11px]"
+                            key={idx}
+                            className="text-[11px] font-mono bg-slate-900/90 px-2 py-1 rounded border border-slate-800/80 flex items-center justify-between gap-2"
                           >
-                            <div className="flex items-center gap-1.5 text-slate-200">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                              <span>{item.step}</span>
-                            </div>
-                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">
-                              {item.priority}
+                            <span className="text-emerald-300 truncate">
+                              {fn.functionName}()
+                            </span>
+                            <span className="text-[10px] text-slate-400 truncate">
+                              {fn.executionResult}
                             </span>
                           </div>
                         ))}
-                      </div>
-                    )}
+                    </div>
+
+                    {/* Mandatory A&P Remediation Protocol */}
+                    <div className="p-2.5 rounded-lg bg-sky-950/35 border border-sky-500/35 text-xs text-sky-100">
+                      <span className="font-mono text-[10px] uppercase text-sky-400 block mb-0.5">
+                        🔩 Point-of-Work A&P Protocol:
+                      </span>
+                      {latestCortexReport.remediationProtocol}
+                    </div>
 
                     {/* Google Search Grounding Citations */}
-                    {card.citations.length > 0 && (
-                      <div className="pt-1 border-t border-slate-800/80 flex flex-wrap gap-1.5">
-                        {card.citations.map((cit, i) => (
-                          <a
-                            key={i}
-                            href={cit.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-800 transition"
-                          >
-                            <span>{cit.source}</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        ))}
-                      </div>
-                    )}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {latestCortexReport.citations.map((cit, i) => (
+                        <a
+                          key={i}
+                          href={cit.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-800 transition"
+                        >
+                          <span>{cit.source}</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      ))}
+                    </div>
                   </div>
-                ))
-              )}
+                )}
+              </div>
             </div>
           </section>
         </div>
 
-        {/* BOTTOM MULTI-PLATFORM SDK INSPECTOR & CLOUD FIRESTORE REAL-TIME LEDGER */}
+        {/* BOTTOM MULTI-PLATFORM SDK INSPECTOR & CLOUD FIRESTORE AIRWORTHINESS LEDGER */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Multi-Platform Code & Target Switcher (Web, Chrome Extension, Android, iOS) */}
           <div className="lg:col-span-8 rounded-xl bg-[#0B1120]/95 border border-slate-800 p-4 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <FileCode2 className="w-4 h-4 text-emerald-400" />
                 <h2 className="text-sm font-bold uppercase tracking-wider text-white">
-                  Multi-Platform Firebase AI Logic Architecture (Web + Chrome +
-                  Android + iOS)
+                  Multi-Platform Firebase AI Logic Implementation (Web + Chrome
+                  + Android + iOS)
                 </h2>
               </div>
 
@@ -1322,14 +1558,14 @@ export default function VerbaHudPage() {
             </div>
           </div>
 
-          {/* Cloud Firestore Real-Time Cross-Platform Sync Ledger */}
+          {/* Cloud Firestore Offline-Ready Hangar Audit Ledger */}
           <div className="lg:col-span-4 rounded-xl bg-[#0B1120]/95 border border-slate-800 p-4 shadow-xl flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <Database className="w-4 h-4 text-sky-400" />
                   <h2 className="text-sm font-bold uppercase tracking-wider text-white">
-                    Cloud Firestore Offline-Ready Ledger
+                    Cloud Firestore Airworthiness Ledger
                   </h2>
                 </div>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
@@ -1337,14 +1573,14 @@ export default function VerbaHudPage() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mb-3">
-                Every scrubbed Spinal Reflex pill and Deep Cortex verification
-                syncs across Web, Chrome Extension, Android, and iOS via{" "}
-                <code className="text-sky-300">verbahud_sessions</code> (Auth:{" "}
+                Tamper-proof visual bolt audits sync across Web, Chrome
+                Extension, Android, and iOS via{" "}
+                <code className="text-sky-300">torqra_inspections</code> (Auth:{" "}
                 <code className="text-emerald-300">{authUser.uid}</code>).
               </p>
 
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                {firestoreLedger.slice(0, 8).map((entry, idx) => (
+                {firestoreLedger.slice(0, 7).map((entry, idx) => (
                   <div
                     key={String(entry.id || idx)}
                     className="px-2.5 py-1.5 rounded bg-[#050811] border border-slate-800/90 flex items-center justify-between text-[11px] font-mono"
@@ -1352,22 +1588,22 @@ export default function VerbaHudPage() {
                     <div className="flex items-center gap-1.5 truncate">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
-                          entry.stage === "DEEP_CORTEX"
+                          entry.stage === "AIRWORTHINESS_CORTEX"
                             ? "bg-sky-400"
                             : "bg-emerald-400"
                         }`}
                       />
                       <span className="text-slate-300 truncate">
                         {String(
-                          entry.tacticalBadge ||
-                            entry.verdictTitle ||
+                          entry.airworthinessStatus ||
+                            entry.verdict ||
                             entry.stage
                         )}
                       </span>
                     </div>
                     <span className="text-[10px] text-slate-500 shrink-0 ml-2">
                       {String(entry.inferenceSource || "on_device")} •{" "}
-                      {String(entry.latencyMs || 140)}ms
+                      {String(entry.latencyMs || 130)}ms
                     </span>
                   </div>
                 ))}
@@ -1375,7 +1611,7 @@ export default function VerbaHudPage() {
             </div>
 
             <div className="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
-              <span>Operator: {authUser.displayName}</span>
+              <span>Inspector: {authUser.displayName}</span>
               <span className="text-emerald-400">● Apache-2.0 Open Source</span>
             </div>
           </div>
@@ -1402,10 +1638,10 @@ export default function VerbaHudPage() {
             </div>
 
             <p className="text-xs text-slate-300 mb-3 leading-relaxed">
-              VerbaHUD runs out-of-the-box with zero configuration required for
-              judges. To connect your own live Firebase project with Firebase AI
-              Logic (<code className="text-emerald-300">firebase/ai</code>) and
-              App Check Debug Tokens, enter your project credentials below:
+              Torqra works out-of-the-box for judges. To connect your own live
+              Firebase project with Firebase AI Logic (
+              <code className="text-emerald-300">firebase/ai</code>) and App
+              Check Debug Tokens, enter your project credentials below:
             </p>
 
             <form

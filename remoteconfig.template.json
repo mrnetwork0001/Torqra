@@ -4,28 +4,28 @@
       "defaultValue": {
         "value": "0.72"
       },
-      "description": "Minimum anomaly/claim score from On-Device Spinal Reflex required to escalate to Cloud Deep Cortex",
+      "description": "Minimum anomaly severity score from On-Device Vision Reflex required to trigger Cloud Airworthiness Cortex",
       "valueType": "NUMBER"
     },
-    "reflex_window_tokens": {
+    "torque_tolerance_ft_lbs": {
       "defaultValue": {
-        "value": "256"
+        "value": "45.0"
       },
-      "description": "Sliding context window size in tokens sent to On-Device Gemini Nano 4 / Apple Foundation Models",
+      "description": "Minimum required fastener torque in ft-lbs for FAA AD 2024-02-51 MED door-plug retaining bolts",
       "valueType": "NUMBER"
     },
-    "strict_privacy_lock": {
+    "strict_itar_privacy_lock": {
       "defaultValue": {
         "value": "false"
       },
-      "description": "When true, forces ONLY_ON_DEVICE mode to prevent any cloud network egress",
+      "description": "When true, forces InferenceMode.ONLY_ON_DEVICE for classified / ITAR airframe bays",
       "valueType": "BOOLEAN"
     },
     "default_inference_mode": {
       "defaultValue": {
-        "value": "PREFER_ON_DEVICE"
+        "value": "prefer_on_device"
       },
-      "description": "Default Firebase AI Logic InferenceMode for Spinal Reflex loop",
+      "description": "Default Firebase AI Logic InferenceMode for On-Device Vision Reflex loop",
       "valueType": "STRING"
     },
     "cloud_cortex_model": {

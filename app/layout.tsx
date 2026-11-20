@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VerbaHUD | Bi-Cameral Hybrid AI Live Call, Negotiation & Field Inspection HUD",
+  title:
+    "Torqra | Vision-Guided Aviation Door-Plug, Bolt & Hardware AR Inspection Workbench",
   description:
-    "Built with Firebase AI Logic Hybrid Inference (On-Device Gemini Nano 4 & Apple Foundation Models + Cloud Gemini Fallback), App Check, Remote Config, Firestore & Auth for #BuildHybridAI 2026.",
+    "Built with Firebase AI Logic Hybrid Inference (On-Device Gemini Nano 4 & Apple Foundation Models Multimodal Vision + Cloud Gemini Function Calling & Google Search Grounding), App Check, Remote Config, Firestore & Auth for #BuildHybridAI 2026.",
 };
 
 export default function RootLayout({

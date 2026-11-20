@@ -1,9 +1,9 @@
-#verbahud-floating-overlay {
+#torqra-floating-overlay {
   position: fixed;
   bottom: 20px;
   right: 20px;
   width: 340px;
-  background: rgba(5, 8, 17, 0.92);
+  background: rgba(5, 8, 17, 0.94);
   border: 1px solid rgba(16, 185, 129, 0.45);
   border-radius: 12px;
   color: #f8fafc;
@@ -14,7 +14,7 @@
   padding: 12px;
 }
 
-#verbahud-floating-overlay .vh-header {
+#torqra-floating-overlay .vh-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -24,19 +24,19 @@
   border-bottom: 1px solid rgba(30, 41, 59, 0.9);
 }
 
-#verbahud-floating-overlay .vh-dot {
+#torqra-floating-overlay .vh-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #10b981;
 }
 
-#verbahud-floating-overlay .vh-mode {
+#torqra-floating-overlay .vh-mode {
   color: #34d399;
   font-size: 10px;
 }
 
-#verbahud-floating-overlay #vh-test-btn {
+#torqra-floating-overlay #vh-test-btn {
   background: #10b981;
   color: #050811;
   border: none;
@@ -47,29 +47,29 @@
   cursor: pointer;
 }
 
-#verbahud-floating-overlay .vh-body {
+#torqra-floating-overlay .vh-body {
   padding-top: 8px;
   font-size: 11px;
 }
 
-#verbahud-floating-overlay .vh-meta {
+#torqra-floating-overlay .vh-meta {
   color: #38bdf8;
   font-size: 10px;
   margin-bottom: 4px;
 }
 
-#verbahud-floating-overlay .vh-badge {
-  color: #fbbf24;
+#torqra-floating-overlay .vh-badge {
+  color: #f87171;
   font-weight: 700;
   margin-bottom: 4px;
 }
 
-#verbahud-floating-overlay .vh-text {
+#torqra-floating-overlay .vh-text {
   color: #cbd5e1;
   margin-bottom: 6px;
 }
 
-#verbahud-floating-overlay .vh-hint {
+#torqra-floating-overlay .vh-hint {
   color: #6ee7b7;
   background: rgba(16, 185, 129, 0.12);
   padding: 6px;

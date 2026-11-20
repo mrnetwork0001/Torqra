@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.verbahud.hybrid"
+    namespace = "com.torqra.hybrid"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.verbahud.hybrid"
+        applicationId = "com.torqra.hybrid"
         minSdk = 28
         targetSdk = 35
         versionCode = 1
@@ -31,7 +31,7 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-auth")
 
-    // Jetpack Compose Fighter-Jet HUD UI
+    // Jetpack Compose AR Hangar Workbench UI
     implementation("androidx.compose.ui:ui:1.7.4")
     implementation("androidx.compose.material3:material3:1.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

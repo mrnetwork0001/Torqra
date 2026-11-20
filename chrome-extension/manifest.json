@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "VerbaHUD — Bi-Cameral Hybrid AI Live Call & Negotiation HUD",
+  "name": "Torqra — Vision-Guided Aviation Bolt, Door-Plug & Hardware AR Inspector",
   "version": "1.0.0",
-  "description": "Powered by Firebase AI Logic Hybrid Inference (On-Device Gemini Nano 4 Spinal Reflex + Cloud Gemini Deep Cortex) for Google Meet, Zoom & Live Calls.",
+  "description": "Powered by Firebase AI Logic Hybrid Inference (On-Device Gemini Nano 4 Multimodal Vision Reflex + Cloud Gemini Airworthiness Cortex) for Aviation MRO & Hardware Portals.",
   "permissions": ["activeTab", "storage", "scripting"],
   "background": {
     "service_worker": "background.js",
@@ -10,14 +10,13 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "VerbaHUD Hybrid AI Controller"
+    "default_title": "Torqra Hybrid AI Airworthiness Inspector"
   },
   "content_scripts": [
     {
       "matches": [
-        "https://meet.google.com/*",
-        "https://*.zoom.us/*",
-        "https://www.youtube.com/*",
+        "https://drs.faa.gov/*",
+        "https://www.ntsb.gov/*",
         "http://localhost:*/*",
         "https://*.web.app/*",
         "https://*.vercel.app/*"

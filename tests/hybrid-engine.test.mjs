@@ -5,7 +5,7 @@ import path from "node:path";
 
 const rootDir = process.cwd();
 
-test("VerbaHUD includes official Apache-2.0 LICENSE and Firebase configuration files", () => {
+test("Torqra includes official Apache-2.0 LICENSE and Firebase configuration files", () => {
   const licensePath = path.join(rootDir, "LICENSE");
   assert.ok(fs.existsSync(licensePath), "LICENSE file must exist");
   const licenseText = fs.readFileSync(licensePath, "utf8");
@@ -28,7 +28,7 @@ test("VerbaHUD includes official Apache-2.0 LICENSE and Firebase configuration f
   );
 });
 
-test("VerbaHUD runtime code imports and invokes Firebase AI Logic (firebase/ai) with all 4 InferenceModes", () => {
+test("Torqra runtime code imports and invokes Firebase AI Logic (firebase/ai) with Multimodal, Function Calling, and all 4 InferenceModes", () => {
   const aiSource = fs.readFileSync(
     path.join(rootDir, "lib/firebase-ai.ts"),
     "utf8"
@@ -42,8 +42,9 @@ test("VerbaHUD runtime code imports and invokes Firebase AI Logic (firebase/ai) 
     aiSource.includes("getAI") &&
       aiSource.includes("getGenerativeModel") &&
       aiSource.includes("GoogleAIBackend") &&
-      aiSource.includes("Schema.object"),
-    "Must use getAI, getGenerativeModel, GoogleAIBackend, and Schema.object"
+      aiSource.includes("Schema.object") &&
+      aiSource.includes("TORQRA_FUNCTION_DECLARATIONS"),
+    "Must use getAI, getGenerativeModel, GoogleAIBackend, Schema.object, and FunctionDeclarations"
   );
   assert.ok(
     aiSource.includes("InferenceMode.PREFER_ON_DEVICE") &&
@@ -58,7 +59,7 @@ test("VerbaHUD runtime code imports and invokes Firebase AI Logic (firebase/ai) 
   );
 });
 
-test("VerbaHUD integrates Firebase App Check, Remote Config, Firestore, and Auth at runtime", () => {
+test("Torqra integrates Firebase App Check, Remote Config, Firestore, and Auth at runtime", () => {
   const fbSource = fs.readFileSync(
     path.join(rootDir, "lib/firebase.ts"),
     "utf8"
@@ -81,7 +82,11 @@ test("VerbaHUD integrates Firebase App Check, Remote Config, Firestore, and Auth
   assert.ok(fbSource.includes('from "firebase/auth"'), "Firebase Auth imported");
 });
 
-test("VerbaHUD multi-platform targets (Web, Chrome Extension MV3, Android Kotlin, iOS Swift) exist", () => {
+test("Torqra multi-platform targets (Web AR Workbench, Chrome Extension MV3, Android Kotlin, iOS Swift) exist", () => {
+  assert.ok(
+    fs.existsSync(path.join(rootDir, "lib/blueprints.ts")),
+    "Hardware blueprints (FAA AD 2024-02-51 Boeing 737-9 MED Door Plug) must exist"
+  );
   assert.ok(
     fs.existsSync(path.join(rootDir, "chrome-extension/manifest.json")),
     "Chrome Extension Manifest V3 must exist"
@@ -90,7 +95,7 @@ test("VerbaHUD multi-platform targets (Web, Chrome Extension MV3, Android Kotlin
     fs.existsSync(
       path.join(
         rootDir,
-        "mobile/android/app/src/main/java/com/verbahud/hybrid/VerbaHudEngine.kt"
+        "mobile/android/app/src/main/java/com/torqra/hybrid/TorqraVisionEngine.kt"
       )
     ),
     "Android Kotlin Firebase AI Logic implementation must exist"
@@ -99,7 +104,7 @@ test("VerbaHUD multi-platform targets (Web, Chrome Extension MV3, Android Kotlin
     fs.existsSync(
       path.join(
         rootDir,
-        "mobile/ios/Sources/VerbaHUD/VerbaHudHybridEngine.swift"
+        "mobile/ios/Sources/Torqra/TorqraHybridEngine.swift"
       )
     ),
     "iOS Swift Apple Foundation Models + FirebaseAI implementation must exist"

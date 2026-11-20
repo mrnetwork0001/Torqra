@@ -1,8 +1,8 @@
 {
-  "name": "verbahud",
+  "name": "torqra",
   "version": "1.0.0",
   "private": true,
-  "description": "VerbaHUD — Bi-Cameral Hybrid AI Live Call, Negotiation & Field Inspection HUD powered by Firebase AI Logic (On-Device Gemini Nano 4 / Apple Foundation Models + Cloud Gemini Fallback)",
+  "description": "Torqra — Vision-Guided Aviation Door-Plug, Bolt, Cotter-Pin & Critical Hardware AR Inspection Workbench powered by Firebase AI Logic Hybrid Inference (On-Device Gemini Nano 4 & Apple Foundation Models + Cloud Gemini Function Calling & Search Grounding)",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "next dev",
