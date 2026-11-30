@@ -16,9 +16,5 @@ next-env.d.ts
 chrome-extension/dist/
 .firebaserc
 
-# Demo film (video/): generated media and caches
-video/node_modules/
-video/out/
-video/.cache/
-video/public/footage/
-video/public/stills/
+# Demo film workspace: kept local, not in the repo
+video/

@@ -298,7 +298,7 @@ On 30 November 2026 at 10:16 UTC, the live site at [torqra-zmsxc.web.app/workben
 4. **Fix and rescan.** After **Install & torque all**, the rescan verified 5/5 on device in 16,624 ms. The decision became **Awaiting signatures**.
 5. **Live policy.** Raising the torque spec from 45 to 50 ft-lbs re-flagged a bolt. The cloud call count stayed at 3.
 
-Records read at 10:39 UTC showed the latest 100 records with **29 of 29 hash chains intact**. The run is in the demo video, and its figures are logged in `video/data/live.json`.
+Records read at 10:39 UTC showed the latest 100 records with **29 of 29 hash chains intact**. The run is shown in the demo video.
 
 ## How Firebase AI Logic is used
 
@@ -511,7 +511,6 @@ functions/index.js          Optional push alert to lead inspectors (Blaze plan)
 scripts/build-extension.mjs Bundles the extension with esbuild
 tests/                      36 Node tests: rules and project configuration
 docs/gallery/               Screens from the live app
-video/                      The demo film's source (Remotion), not part of the app build
 firestore.rules             Append-only ledger rules
 remoteconfig.template.json  Policy keys and defaults
 TORQRA_PROJECT_SPEC.md      Technical spec: data flow, fusion and score tables

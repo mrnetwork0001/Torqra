@@ -1,6 +1,0 @@
-{
-  "note": "Native-app recordings made by the mobile build's agent on 2026-11-30, muted and placed by scripts/mobile.mjs. Both scans use the app's clearly labelled 'SAMPLE FRAME · simulated panel, read by a real model' button. Route, model and latency below are as printed in the last frames of each recording (checked frame by frame).",
-  "android": { "device": "Android emulator, API 35, tablet profile", "route": "PREFER_ON_DEVICE · ran IN_CLOUD", "model": "gemini-3.5-flash-lite", "latencyMs": 4654, "result": "INTERLOCK LOCKED · FLIGHT RELEASE LOCKED; UR-02 and LL-03 RECORD MISMATCH" },
-  "ios": { "device": "iPad simulator, iOS 27.2", "route": "Cloud vision · ran IN_CLOUD", "model": "gemini-3.5-flash-lite", "latencyMs": 2751, "result": "INTERLOCK: LOCKED · DO NOT DISPATCH" },
-  "untested": "Gemini Nano through AICore on an Android phone, and Apple's on-device model on real hardware, have not been run."
-}

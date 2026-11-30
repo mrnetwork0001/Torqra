@@ -1,5 +1,0 @@
-{
-  "note": "Measured from the encoded footage frame by frame (clips pull and board_live, both on https://torqra-zmsxc.web.app, 2026-11-30 ~10:20 UTC): the frame where the workbench decision strip first shows DO NOT DISPATCH after the pull, and the frame where the live Hangar board's MED card shows the new record (its update highlight; the card was already red from another device's scan, an Android record). The clips come from two browser processes, so the film claims no delay figure.",
-  "pullRedFrame": 499,
-  "boardUpdateFrame": 9394
-}
