@@ -1,38 +1,33 @@
 {
   "parameters": {
     "cortex_escalation_threshold": {
-      "defaultValue": {
-        "value": "0.72"
-      },
-      "description": "Minimum anomaly severity score from On-Device Vision Reflex required to trigger Cloud Airworthiness Cortex",
+      "defaultValue": { "value": "0.72" },
+      "description": "Escalation score (0-1) at or above which the cloud cortex is woken. Defects score 0.84-0.98, an unsure on-device result 0.78, an all-clear 0.10.",
       "valueType": "NUMBER"
     },
     "torque_tolerance_ft_lbs": {
-      "defaultValue": {
-        "value": "45.0"
-      },
-      "description": "Minimum required fastener torque in ft-lbs for FAA AD 2024-02-51 MED door-plug retaining bolts",
+      "defaultValue": { "value": "45.0" },
+      "description": "Torque spec in ft-lbs. Logged torque below 92% of this is flagged UNDER_TORQUED. Illustrative demo value, not maintenance data.",
+      "valueType": "NUMBER"
+    },
+    "min_vision_confidence": {
+      "defaultValue": { "value": "0.6" },
+      "description": "Vision findings below this confidence do not count as visual verification, and trigger a cloud second opinion when allowed.",
       "valueType": "NUMBER"
     },
     "strict_itar_privacy_lock": {
-      "defaultValue": {
-        "value": "false"
-      },
-      "description": "When true, forces InferenceMode.ONLY_ON_DEVICE for classified / ITAR airframe bays",
+      "defaultValue": { "value": "false" },
+      "description": "When true, every model call is forced to InferenceMode.ONLY_ON_DEVICE and the cloud cortex is disabled.",
       "valueType": "BOOLEAN"
     },
     "default_inference_mode": {
-      "defaultValue": {
-        "value": "prefer_on_device"
-      },
-      "description": "Default Firebase AI Logic InferenceMode for On-Device Vision Reflex loop",
+      "defaultValue": { "value": "prefer_on_device" },
+      "description": "Default InferenceMode for the vision reflex: prefer_on_device | only_on_device | prefer_in_cloud | only_in_cloud.",
       "valueType": "STRING"
     },
     "cloud_cortex_model": {
-      "defaultValue": {
-        "value": "gemini-2.5-flash"
-      },
-      "description": "Cloud model identifier used by Firebase AI Logic GoogleAIBackend",
+      "defaultValue": { "value": "gemini-3-flash-preview" },
+      "description": "Cloud model used for second opinions, Search grounding and the function-calling cortex.",
       "valueType": "STRING"
     }
   }
