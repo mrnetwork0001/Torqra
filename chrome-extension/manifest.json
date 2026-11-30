@@ -1,27 +1,25 @@
 {
   "manifest_version": 3,
-  "name": "Torqra — Vision-Guided Aviation Bolt, Door-Plug & Hardware AR Inspector",
-  "version": "1.0.0",
-  "description": "Powered by Firebase AI Logic Hybrid Inference (On-Device Gemini Nano 4 Multimodal Vision Reflex + Cloud Gemini Airworthiness Cortex) for Aviation MRO & Hardware Portals.",
-  "permissions": ["activeTab", "storage", "scripting"],
+  "name": "Torqra: AD hardware checklist extractor",
+  "version": "1.2.0",
+  "description": "Extracts the fastener and hardware requirements from airworthiness directive text with Firebase AI Logic: Gemini Nano on device first, the cloud only as a fallback. Identifiers are redacted first.",
+  "minimum_chrome_version": "138",
+  "permissions": ["activeTab", "scripting", "storage"],
   "background": {
-    "service_worker": "background.js",
-    "type": "module"
+    "service_worker": "dist/background.js"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Torqra Hybrid AI Airworthiness Inspector"
+    "default_title": "Torqra: extract hardware checklist"
   },
   "content_scripts": [
     {
       "matches": [
         "https://drs.faa.gov/*",
-        "https://www.ntsb.gov/*",
-        "http://localhost:*/*",
-        "https://*.web.app/*",
-        "https://*.vercel.app/*"
+        "https://www.federalregister.gov/*",
+        "https://rgl.faa.gov/*"
       ],
-      "js": ["content-hud.js"],
+      "js": ["render.js", "content-hud.js"],
       "css": ["content-hud.css"]
     }
   ]
