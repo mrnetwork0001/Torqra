@@ -1,5 +1,8 @@
 import type { Config } from "tailwindcss";
 
+/** Colours are CSS variables (app/globals.css) as RGB channels, so opacity modifiers work. */
+const v = (name: string) => `rgb(var(--${name}-rgb) / <alpha-value>)`;
+
 const config: Config = {
   content: [
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
@@ -10,19 +13,35 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        hud: {
-          bg: "#050811",
-          panel: "#0B1120",
-          border: "#1E293B",
-          reflex: "#10B981",
-          cortex: "#38BDF8",
-          vault: "#A855F7",
-          warn: "#F59E0B",
-          danger: "#EF4444",
-        },
+        page: v("page"),
+        panel: v("panel"),
+        raised: v("raised"),
+        rule: v("rule"),
+        "rule-soft": v("rule-soft"),
+        fg: v("fg"),
+        dim: v("dim"),
+        faint: v("faint"),
+        chromate: v("chromate"),
+        "chromate-2": v("chromate-2"),
+        "on-chromate": v("on-chromate"),
+        card: v("card"),
+        "card-2": v("card-2"),
+        "card-rule": v("card-rule"),
+        "card-ink": v("card-ink"),
+        "card-dim": v("card-dim"),
+        ok: v("ok"),
+        warn: v("warn"),
+        bad: v("bad"),
+        void: v("void"),
+        "ok-card": v("ok-card"),
+        "warn-card": v("warn-card"),
+        "bad-card": v("bad-card"),
+        stamp: v("stamp"),
       },
       fontFamily: {
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
+        sans: ["var(--font-plex-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["var(--font-plex-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        stencil: ["var(--font-stencil)", "var(--font-plex-sans)", "sans-serif"],
       },
     },
   },
