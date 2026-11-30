@@ -775,6 +775,41 @@ export function isRetryableCloudError(message: string): boolean {
   );
 }
 
+/**
+ * A cloud error short enough to show on a card. Quota errors from the Gemini API run to several
+ * hundred characters of links and metric names; the inspector needs to know what it means.
+ */
+export function shortCloudError(message: string): string {
+  if (/per day/i.test(message) && /quota|429/i.test(message)) {
+    return "Cloud quota for today is used up on this project's Gemini tier. On-device reads still work; the cloud returns when the quota resets.";
+  }
+  if (/per minute/i.test(message) && /quota|429/i.test(message)) {
+    return "Cloud rate limit reached for this minute. The next scan retries.";
+  }
+  return message.replace(/^(?:FirebaseError: )?AI: Error fetching from \S+: /, "").slice(0, 220);
+}
+
+export interface CloudRest {
+  /** How long to leave the model alone. */
+  ms: number;
+  /** A per-day quota is per project and model, so the model rests for every kind of call. */
+  allCalls: boolean;
+}
+
+/**
+ * How long a failed cloud model should rest. A free-tier daily quota ("requests per day")
+ * stays exhausted for hours: retrying it every few minutes only adds a failing request to
+ * every scan. The server says when to retry ("Please retry in 4h38m58s"); use that when given.
+ */
+export function cloudRestFor(message: string, defaultMs: number): CloudRest {
+  const daily = /per day|PerDay/i.test(message);
+  const m = message.match(/retry in\s+(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i);
+  const told = m && (m[1] || m[2] || m[3]) ? ((+(m[1] || 0) * 60 + +(m[2] || 0)) * 60 + +(m[3] || 0)) * 1000 : 0;
+  if (daily) return { ms: told > 0 ? told : 6 * 60 * 60 * 1000, allCalls: true };
+  if (told > 0) return { ms: Math.max(told, 30 * 1000), allCalls: false };
+  return { ms: defaultMs, allCalls: false };
+}
+
 // ---------------------------------------------------------------------------
 // Fastener localization (cloud calibration for camera mode)
 // ---------------------------------------------------------------------------

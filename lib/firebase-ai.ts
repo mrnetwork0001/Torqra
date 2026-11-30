@@ -29,6 +29,8 @@ import {
   visionReportedDefects,
   cloudModelChain,
   isRetryableCloudError,
+  cloudRestFor,
+  shortCloudError,
   decideInterlock,
   fuseInspection,
   mergeVisionFindings,
@@ -138,6 +140,7 @@ const SICK_MODEL_REST_MS = 10 * 60 * 1000;
  * Per kind, so a slow Search grounding call never benches the model the vision scan uses.
  */
 const sickUntil: Record<string, Record<string, number>> = {};
+const CLOUD_CALL_KINDS = ["Vision call", "Locate call", "Search grounding", "Cortex"];
 
 export interface CloudModelUse {
   /** The cloud model that answered. */
@@ -170,7 +173,14 @@ async function withCloudModelFallback<T>(
       if (i === chain.length - 1 || !isRetryableCloudError(msg)) {
         throw new Error(skipped.length ? `${msg} (also tried: ${skipped.map((x) => x.model).join(", ")})` : msg);
       }
-      resting[model] = Date.now() + SICK_MODEL_REST_MS;
+      const rest = cloudRestFor(msg, SICK_MODEL_REST_MS);
+      const until = Date.now() + rest.ms;
+      if (rest.allCalls) {
+        // A daily quota is per project and model: no kind of call should try this model until it resets.
+        for (const kind of Array.from(new Set([label, ...CLOUD_CALL_KINDS, ...Object.keys(sickUntil)]))) (sickUntil[kind] ??= {})[model] = until;
+      } else {
+        resting[model] = until;
+      }
       skipped.push({ model, error: msg });
     }
   }
@@ -485,7 +495,7 @@ async function callVision(
         inferenceSource: null,
         latencyMs: Math.round(now() - start),
         ok: false,
-        error: msg,
+        error: shortCloudError(msg),
       },
       findings: null,
       status: noModel ? "no_model" : "error",
@@ -955,7 +965,7 @@ export async function runCloudAirworthinessCortex(params: {
         inferenceSource: null,
         latencyMs: Math.round(now() - start),
         reverseFallbackTriggered: true,
-        error: errorMessage(e),
+        error: shortCloudError(errorMessage(e)),
       };
     }
   }
@@ -970,7 +980,7 @@ export async function runCloudAirworthinessCortex(params: {
       const msg = errorMessage(e);
       groundingError = /\b429\b|quota/i.test(msg)
         ? "Skipped: this project's Gemini tier has no Google Search grounding quota. The cortex ran without it."
-        : msg.replace(/^AI: Error fetching from \S+: /, "").slice(0, 180);
+        : shortCloudError(msg);
     }
   }
 
@@ -1061,7 +1071,7 @@ export async function runCloudAirworthinessCortex(params: {
       inferenceSource: null,
       latencyMs: Math.round(now() - start),
       reverseFallbackTriggered: false,
-      error: errorMessage(e),
+      error: shortCloudError(errorMessage(e)),
     };
   }
 }

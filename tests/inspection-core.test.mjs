@@ -422,3 +422,23 @@ test("Second opinion: the cloud referee overrules an overconfident on-device mod
   assert.equal(merged.fasteners.find((x) => x.code === "UL-01").cotterPinPresent, true);
   assert.equal(merged.fasteners.find((x) => x.code === "UR-02").confidence, 0.95);
 });
+
+test("cloudRestFor: a daily free-tier quota rests the model for every call kind until the server's retry time", async () => {
+  const { cloudRestFor } = await import("../lib/inspection-core.ts");
+  const daily =
+    "You exceeded your current quota ... limit: 20, model: gemini-3-flash, description: Generate content requests per day limit exceeded on Free Tier.\nPlease retry in 4h38m58.442095623s.";
+  const r = cloudRestFor(daily, 600000);
+  assert.equal(r.allCalls, true);
+  assert.equal(Math.round(r.ms / 1000), 4 * 3600 + 38 * 60 + 58);
+  assert.deepEqual(cloudRestFor("requests per day limit exceeded", 600000), { ms: 6 * 3600 * 1000, allCalls: true });
+  const minute = cloudRestFor("Generate content requests per minute limit exceeded. Please retry in 58s.", 600000);
+  assert.deepEqual(minute, { ms: 58000, allCalls: false });
+  assert.deepEqual(cloudRestFor("timed out after 15 s", 600000), { ms: 600000, allCalls: false });
+});
+
+test("shortCloudError: quota errors become one plain sentence", async () => {
+  const { shortCloudError } = await import("../lib/inspection-core.ts");
+  assert.match(shortCloudError("[429 ] You exceeded your current quota ... requests per day limit exceeded on Free Tier."), /used up/);
+  assert.match(shortCloudError("[429 ] quota ... requests per minute limit exceeded"), /this minute/);
+  assert.equal(shortCloudError("AI: Error fetching from https://x.googleapis.com/a: timed out"), "timed out");
+});
