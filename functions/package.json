@@ -1,0 +1,11 @@
+{
+  "name": "torqra-functions",
+  "private": true,
+  "description": "Optional: push alerts to lead inspectors when a record mismatch is written. Needs the Firebase Blaze plan.",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}
