@@ -59,7 +59,7 @@ const TITLE_BLOCK: Array<[string, string]> = [
 ];
 
 export const NOTES =
-  "Demo software, not for use on real aircraft. Part numbers, torque values and directive references are illustrative, not maintenance data. AI findings are advisory: release belongs to deterministic rules and two inspectors.";
+  "Hackathon prototype, not yet certified for use on aircraft. Part numbers, torque values and directive references are illustrative, not maintenance data. AI findings are advisory: release belongs to deterministic rules and two inspectors.";
 
 function FootLink({ href, label, external }: { href: string; label: string; external?: boolean }) {
   return external ? (

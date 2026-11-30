@@ -318,7 +318,7 @@ Close
             {props.stage === "RELEASED" && <div className="mt-1 text-[12px] font-bold text-ok-card">RELEASED</div>}
           </div>
           <div className="text-[10.5px] text-card-dim">
-            Demo software. Part numbers, torque values and directive references are illustrative and are not
+            Hackathon prototype, not yet certified for use on aircraft. Part numbers, torque values and directive references are illustrative and are not
             maintenance data. AI findings are advisory; the release decision comes from deterministic rules and the
             signing inspector.
           </div>

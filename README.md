@@ -4,7 +4,7 @@
 
 A checklist records what someone said was done. Torqra compares it with what a camera actually sees, per fastener, and refuses release when the two disagree. Gemini Nano reads every frame on the device through **Firebase AI Logic hybrid inference**; Gemini in the cloud gives a second opinion only when the device reports a defect or is unsure. Everything is judged by one question: **does the hardware match the record?** When the checklist says "signed off" and the camera sees an empty hole, Torqra raises a **record mismatch** and the release locks.
 
-Built for Google Firebase **#BuildHybridAI 2026** · Demo software, not for use on real aircraft · App: [torqra-zmsxc.web.app](https://torqra-zmsxc.web.app) · Demo video: [<VIDEO_URL>](<VIDEO_URL>) · Code: [github.com/mrnetwork0001/Torqra](https://github.com/mrnetwork0001/Torqra) · [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
+Built for Google Firebase **#BuildHybridAI 2026** · Hackathon prototype, not yet certified for use on aircraft · App: [torqra-zmsxc.web.app](https://torqra-zmsxc.web.app) · Demo video: [<VIDEO_URL>](<VIDEO_URL>) · Code: [github.com/mrnetwork0001/Torqra](https://github.com/mrnetwork0001/Torqra) · [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
 **Judges, start here:** open [torqra-zmsxc.web.app/workbench](https://torqra-zmsxc.web.app/workbench) in desktop Chrome. The door-plug assembly scans by itself, with no sign-in, and catches the missing bolt. The five-minute path is in [A judge's first five minutes](#a-judges-first-five-minutes). To see the read run on your own device, download Gemini Nano on [`/setup`](https://torqra-zmsxc.web.app/setup) first.
 
@@ -534,4 +534,4 @@ Apache 2.0, see [LICENSE](./LICENSE).
 
 ---
 
-Torqra is a hackathon demonstration. Its assemblies, part numbers and torque values are illustrative, and it is not approved maintenance software. Do not use it to inspect or release a real aircraft.
+Torqra is a hackathon prototype, not yet certified for use on aircraft. Its assemblies, part numbers and torque values are illustrative. Do not use it to inspect or release a real aircraft.
