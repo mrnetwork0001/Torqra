@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+# Project-specific Firebase config: download your own from the Firebase console.
+app/google-services.json
