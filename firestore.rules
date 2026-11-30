@@ -1,14 +1,42 @@
 rules_version = '2';
+
+// Torqra audit ledger: append-only.
+// - Any signed-in inspector (anonymous or Google) can read the ledger and add inspection records.
+// - Release signatures (RELEASE_SIGNOFF) require a non-anonymous, named identity.
+// - A record must carry the writer's own uid and a known stage.
+// - Nobody can edit or delete a record once written, from any client.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /torqra_inspections/{sessionId} {
-      allow read, write: if request.auth != null;
-      match /frame_audits/{auditId} {
-        allow read, write: if request.auth != null;
-      }
-      match /airworthiness_directives/{directiveId} {
-        allow read, write: if request.auth != null;
-      }
+    match /torqra_inspections/{sessionId}/frame_audits/{auditId} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.resource.data.inspectorUid == request.auth.uid
+        && request.resource.data.platform in ['web', 'android', 'ios', 'chrome_extension']
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().size() <= 30
+        && (
+          request.resource.data.stage in ['VISION_REFLEX', 'AIRWORTHINESS_CORTEX']
+          // A release signature needs a named inspector: anonymous sessions can inspect, never sign.
+          || (request.resource.data.stage == 'RELEASE_SIGNOFF'
+              && request.auth.token.firebase.sign_in_provider != 'anonymous'
+              && request.resource.data.verifiedIdentity == true)
+        );
+
+      allow update, delete: if false;
+    }
+
+    // Hangar board: one live query across every assembly's records (collection group).
+    match /{path=**}/frame_audits/{auditId} {
+      allow read: if request.auth != null;
+    }
+
+    // Lead inspectors register a push token for their own account only.
+    match /lead_inspectors/{uid} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['token', 'updatedAt']);
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
   }
 }
