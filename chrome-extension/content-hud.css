@@ -1,77 +1,58 @@
-#torqra-floating-overlay {
+/* In-page HUD (scoped by #torqra-hud) and shared result styles (.tq-*). Torqra palette. */
+#torqra-hud {
   position: fixed;
   bottom: 20px;
   right: 20px;
-  width: 340px;
-  background: rgba(5, 8, 17, 0.94);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  border-radius: 12px;
-  color: #f8fafc;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  width: 360px;
+  max-height: 70vh;
+  overflow: auto;
+  background: #0d1013;
+  border: 1px solid #2a3138;
+  border-left: 3px solid #c8d25b;
+  color: #e6e9eb;
+  font: 12.5px/1.45 ui-sans-serif, system-ui, sans-serif;
   z-index: 2147483647;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(10px);
-  padding: 12px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
 }
-
-#torqra-floating-overlay .vh-header {
+#torqra-hud .tq-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 11px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(30, 41, 59, 0.9);
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #2a3138;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
-
-#torqra-floating-overlay .vh-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #10b981;
-}
-
-#torqra-floating-overlay .vh-mode {
-  color: #34d399;
-  font-size: 10px;
-}
-
-#torqra-floating-overlay #vh-test-btn {
-  background: #10b981;
-  color: #050811;
-  border: none;
-  border-radius: 6px;
-  padding: 3px 8px;
-  font-size: 10px;
-  font-weight: 700;
+#torqra-hud .tq-header strong { flex: 1; font-weight: 600; }
+#torqra-hud .tq-btn {
+  background: #c8d25b;
+  color: #14170a;
+  border: 0;
+  padding: 5px 9px;
+  font: 500 11px ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   cursor: pointer;
 }
-
-#torqra-floating-overlay .vh-body {
-  padding-top: 8px;
-  font-size: 11px;
+#torqra-hud .tq-close {
+  background: none;
+  border: 0;
+  color: #737d86;
+  font: 10px ui-monospace, Menlo, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
 }
+#torqra-hud .tq-body { padding: 10px; }
 
-#torqra-floating-overlay .vh-meta {
-  color: #38bdf8;
-  font-size: 10px;
-  margin-bottom: 4px;
-}
-
-#torqra-floating-overlay .vh-badge {
-  color: #f87171;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-
-#torqra-floating-overlay .vh-text {
-  color: #cbd5e1;
-  margin-bottom: 6px;
-}
-
-#torqra-floating-overlay .vh-hint {
-  color: #6ee7b7;
-  background: rgba(16, 185, 129, 0.12);
-  padding: 6px;
-  border-radius: 6px;
-}
+.tq-meta { font: 10px ui-monospace, Menlo, monospace; color: #c8d25b; margin-bottom: 6px; }
+.tq-error { color: #e6e9eb; border-left: 2px solid #e2554b; padding: 4px 8px; }
+.tq-title { font-weight: 600; color: #e6e9eb; }
+.tq-sub { color: #a4adb5; margin-top: 2px; }
+.tq-h { margin-top: 10px; font: 10px ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: 0.16em; color: #737d86; }
+.tq-row { margin-top: 6px; padding: 6px 8px; background: #13171b; border: 1px solid #2a3138; }
+.tq-item { font-weight: 600; color: #e6e9eb; }
+.tq-req { color: #a4adb5; }
+.tq-spec { font: 11px ui-monospace, Menlo, monospace; color: #e0a93b; margin-top: 2px; }
+.tq-steps { margin: 4px 0 0; padding-left: 18px; color: #a4adb5; }
+.tq-foot { margin-top: 10px; font-size: 10px; color: #737d86; }

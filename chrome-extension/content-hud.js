@@ -1,52 +1,46 @@
+/* global torqraRenderResult */
 /**
- * Torqra Chrome Extension Content Script
- * Injects the Torqra Airworthiness & Fastener Verification HUD onto MRO and FAA portals.
+ * In-page HUD on airworthiness-directive sites: a small button that extracts the hardware
+ * checklist from the current text selection, on device. Built with DOM APIs only.
  */
-
-(function initTorqraOverlay() {
-  if (document.getElementById("torqra-floating-overlay")) return;
+(function initTorqraHud() {
+  if (document.getElementById("torqra-hud")) return;
 
   const hud = document.createElement("div");
-  hud.id = "torqra-floating-overlay";
-  hud.innerHTML = `
-    <div class="vh-header">
-      <span class="vh-dot"></span>
-      <strong>Torqra AR</strong>
-      <span class="vh-mode">PREFER_ON_DEVICE (Nano 4)</span>
-      <button id="vh-test-btn">Scan AD 2024-02-51</button>
-    </div>
-    <div id="vh-body" class="vh-body">
-      <div class="vh-pill">
-        <div class="vh-meta">⚡ ON_DEVICE • 128ms • $0.00</div>
-        <div class="vh-text">Ready to verify B737-9 MED door-plug retaining bolts & cotter pins...</div>
-      </div>
-    </div>
-  `;
+  hud.id = "torqra-hud";
+
+  const header = document.createElement("div");
+  header.className = "tq-header";
+  const title = document.createElement("strong");
+  title.textContent = "Torqra";
+  const btn = document.createElement("button");
+  btn.className = "tq-btn";
+  btn.textContent = "Extract selection";
+  const close = document.createElement("button");
+  close.className = "tq-close";
+  close.setAttribute("aria-label", "Hide");
+  close.textContent = "Close";
+  header.append(title, btn, close);
+
+  const body = document.createElement("div");
+  body.className = "tq-body";
+  const hint = document.createElement("div");
+  hint.className = "tq-sub";
+  hint.textContent = "Select directive text, then extract. Gemini Nano on this device first; identifiers are redacted before any cloud fallback.";
+  body.appendChild(hint);
+
+  hud.append(header, body);
   document.body.appendChild(hud);
 
-  const bodyEl = document.getElementById("vh-body");
-  const testBtn = document.getElementById("vh-test-btn");
-
-  if (testBtn) {
-    testBtn.addEventListener("click", () => {
-      chrome.runtime.sendMessage(
-        {
-          type: "TORQRA_VERIFY_FASTENER",
-          text: "Inspector A&P-449182 auditing ITAR-994810 door-plug bolt UR-02 (0.0 ft-lbs, missing cotter pin).",
-        },
-        (resp) => {
-          if (!resp || !resp.ok || !bodyEl) return;
-          const r = resp.result;
-          bodyEl.innerHTML = `
-            <div class="vh-pill">
-              <div class="vh-meta">⚡ ${r.inferenceSource.toUpperCase()} • ${r.latencyMs}ms • ${r.directiveCode}</div>
-              <div class="vh-badge">${r.airworthinessStatus}</div>
-              <div class="vh-text">"${r.scrubbedNote}"</div>
-              <div class="vh-hint">🔩 ${r.actionRequired}</div>
-            </div>
-          `;
-        }
-      );
+  close.addEventListener("click", () => hud.remove());
+  btn.addEventListener("click", () => {
+    const text = String(window.getSelection() || "");
+    btn.disabled = true;
+    btn.textContent = "Extracting…";
+    chrome.runtime.sendMessage({ type: "TORQRA_EXTRACT", text }, (res) => {
+      btn.disabled = false;
+      btn.textContent = "Extract selection";
+      torqraRenderResult(body, res || { ok: false, error: "No response from extension." });
     });
-  }
+  });
 })();
