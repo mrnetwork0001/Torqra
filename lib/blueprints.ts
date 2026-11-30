@@ -1,63 +1,28 @@
-export type FastenerIntegrityState =
-  | "VERIFIED_NOMINAL"
-  | "MISSING_RETENTION_BOLT"
-  | "MISSING_COTTER_PIN"
-  | "UNDER_TORQUED"
-  | "STRUCTURAL_FRACTURE";
+import type { HardwareBlueprint } from "./inspection-core";
 
-export interface HardwareFastenerNode {
-  id: string;
-  code: string;
-  label: string;
-  partNumber: string;
-  /** Canvas normalized coordinates (0..100) */
-  xPct: number;
-  yPct: number;
-  boltInstalled: boolean;
-  castleNutInstalled: boolean;
-  cotterPinInstalled: boolean;
-  currentTorqueFtLbs: number;
-  targetTorqueFtLbs: number;
-  hasStructuralCrack: boolean;
-  faaReference: string;
-}
+export {
+  computeNodeState,
+  type FastenerIntegrityState,
+  type HardwareBlueprint,
+  type HardwareFastenerNode,
+} from "./inspection-core";
 
-export interface HardwareBlueprint {
-  id: string;
-  title: string;
-  subtitle: string;
-  airframeOrSystem: string;
-  directiveCode: string;
-  hangarEnvironment: string;
-  realWorldIncidentSummary: string;
-  defaultMechanicNote: string;
-  nodes: HardwareFastenerNode[];
-}
-
-export function computeNodeState(
-  node: HardwareFastenerNode,
-  minTorqueThreshold?: number
-): FastenerIntegrityState {
-  if (node.hasStructuralCrack) return "STRUCTURAL_FRACTURE";
-  if (!node.boltInstalled) return "MISSING_RETENTION_BOLT";
-  const reqTorque = minTorqueThreshold ?? node.targetTorqueFtLbs;
-  if (node.currentTorqueFtLbs < reqTorque * 0.92) return "UNDER_TORQUED";
-  if (!node.cotterPinInstalled || !node.castleNutInstalled)
-    return "MISSING_COTTER_PIN";
-  return "VERIFIED_NOMINAL";
-}
-
+/**
+ * Inspection blueprints. Part numbers, torque values and directive paragraph references are
+ * ILLUSTRATIVE demo data modelled on public incident reporting. They are not maintenance data
+ * and must not be used to work on a real aircraft.
+ */
 export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
   {
     id: "b737-med-door-plug",
     title: "Boeing 737-9 Mid-Cabin Exit Door Plug (MED Plug)",
     subtitle:
       "4 Vertical Arrestor & Guide Track Retaining Bolts + Castellated Nuts + Split Cotter Pins",
-    airframeOrSystem: "B737-9 Fuselage Station STA 727 • Left Aft MED Plug",
+    airframeOrSystem: "B737-9 Fuselage Station STA 727 · Left Aft MED Plug",
     directiveCode: "FAA AD 2024-02-51",
     hangarEnvironment: "Shielded Aluminum Fuselage Bay (0-Bar Wi-Fi Dead Zone)",
     realWorldIncidentSummary:
-      "Inspired by the Jan 2024 mid-air door-plug blowout at 16,000 ft caused by 4 retaining bolts and cotter pins left uninstalled during hangar reassembly without point-of-work visual verification.",
+      "Inspired by the January 2024 door-plug separation at about 16,000 ft: investigators found the four bolts meant to hold the plug in place were missing.",
     defaultMechanicNote:
       "Inspector A&P-449182 (SSN 412-88-9014) scanning Tail #N7379A (ITAR-994810) aft MED door plug upper/lower guide fittings prior to fuselage closing.",
     nodes: [
@@ -74,7 +39,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 46.0,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "FAA AD 2024-02-51 Para (g)(1) • Upper Forward Guide Track",
+        faaReference: "FAA AD 2024-02-51 · Upper Forward Guide Track",
       },
       {
         id: "node_ur_02",
@@ -89,7 +54,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 0.0,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "FAA AD 2024-02-51 Para (g)(2) • CRITICAL MISSING BOLT",
+        faaReference: "FAA AD 2024-02-51 · CRITICAL MISSING BOLT",
       },
       {
         id: "node_ll_03",
@@ -104,7 +69,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 18.5,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "FAA AD 2024-02-51 Para (g)(3) • Cotter Pin & Torque Deficit",
+        faaReference: "FAA AD 2024-02-51 · Cotter Pin & Torque Deficit",
       },
       {
         id: "node_lr_04",
@@ -119,7 +84,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 45.5,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "FAA AD 2024-02-51 Para (g)(4) • Lower Aft Hinge Fitting",
+        faaReference: "FAA AD 2024-02-51 · Lower Aft Hinge Fitting",
       },
       {
         id: "node_track_05",
@@ -134,7 +99,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 45.0,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "Boeing AMM 52-31-00 • Mid-Cabin Plug Pressure Stop Pad",
+        faaReference: "Boeing AMM 52-31-00 · Mid-Cabin Plug Pressure Stop Pad",
       },
     ],
   },
@@ -143,8 +108,8 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
     title: "Flight-Control Computer (FCC) Avionics Bay & Lockwire Harness",
     subtitle:
       "MIL-DTL-38999 Circular Cannon Plugs, 400Hz Bus Lugs & Safety Lockwire Verification",
-    airframeOrSystem: "E/E Equipment Bay Forward Sub-Deck • IPC-A-610 Class 3",
-    directiveCode: "FAA AD 2025-08-19",
+    airframeOrSystem: "E/E Equipment Bay Forward Sub-Deck · IPC-A-610 Class 3",
+    directiveCode: "DEMO-AD-FCC (fictional)",
     hangarEnvironment: "Avionics Sub-Floor Vault (RF-Shielded Compartment)",
     realWorldIncidentSummary:
       "Prevents unseated fly-by-wire cannon plugs and missing 0.032-inch safety lockwire in below-deck avionics bays where cloud video streaming is blocked.",
@@ -164,7 +129,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 45.0,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "IPC-A-610 Class 3 • Positive Red-Band Coupling Lock",
+        faaReference: "IPC-A-610 Class 3 · Positive Red-Band Coupling Lock",
       },
       {
         id: "node_fcc_j2",
@@ -179,7 +144,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 22.0,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "NASM33540 • Missing 0.032 Stainless Safety Lockwire",
+        faaReference: "NASM33540 · Missing 0.032 Stainless Safety Lockwire",
       },
       {
         id: "node_fcc_gnd",
@@ -194,7 +159,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 0.0,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "FAA AC 43.13-1B Ch 11 • Bonding & Grounding Terminal",
+        faaReference: "FAA AC 43.13-1B Ch 11 · Bonding & Grounding Terminal",
       },
     ],
   },
@@ -203,8 +168,8 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
     title: "CFM LEAP-1B High-Pressure Fuel Manifold & Case Flange",
     subtitle:
       "High-Pressure Fuel Nozzle B-Nuts, Retention Lock-Plates & Thermal Flange Bolts",
-    airframeOrSystem: "CFM LEAP-1B Nacelle Core • High-Pressure Compressor Case",
-    directiveCode: "FAA AD 2025-11-04",
+    airframeOrSystem: "CFM LEAP-1B Nacelle Core · High-Pressure Compressor Case",
+    directiveCode: "DEMO-AD-LEAP (fictional)",
     hangarEnvironment: "Engine Test Cell #4 (Acoustic & RF Shielded Concrete Bunker)",
     realWorldIncidentSummary:
       "Prevents high-pressure fuel manifold leaks and engine nacelle fires caused by under-torqued B-nut couplings and missing retention lock-plates.",
@@ -224,7 +189,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 46.5,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "FAA AD 2025-11-04 • Fuel Manifold B-Nut Lockwire Verified",
+        faaReference: "DEMO-AD-LEAP · Fuel Manifold B-Nut Lockwire Verified",
       },
       {
         id: "node_eng_b2",
@@ -239,7 +204,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 19.0,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: false,
-        faaReference: "FAA AD 2025-11-04 • Under-Torqued Fuel Coupling Risk",
+        faaReference: "DEMO-AD-LEAP · Under-Torqued Fuel Coupling Risk",
       },
       {
         id: "node_eng_fl3",
@@ -254,7 +219,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
         currentTorqueFtLbs: 45.0,
         targetTorqueFtLbs: 45.0,
         hasStructuralCrack: true,
-        faaReference: "CFM ESM 72-31-00 • High-Cycle Fatigue Micro-Fracture Alert",
+        faaReference: "CFM ESM 72-31-00 · High-Cycle Fatigue Micro-Fracture Alert",
       },
     ],
   },
