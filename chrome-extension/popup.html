@@ -2,45 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Torqra Hybrid AI</title>
+  <title>Torqra</title>
+  <link rel="stylesheet" href="content-hud.css" />
   <style>
     body {
-      width: 320px;
+      width: 360px;
       margin: 0;
       padding: 14px;
-      background: #050811;
-      color: #f8fafc;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
+      background: #0d1013;
+      color: #e6e9eb;
+      font: 12.5px/1.45 ui-sans-serif, system-ui, sans-serif;
     }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 4px;
-      background: rgba(16, 185, 129, 0.18);
-      color: #34d399;
-      font-size: 10px;
-      margin-bottom: 8px;
+    h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; }
+    p { margin: 4px 0 10px; color: #a4adb5; }
+    #status { font: 11px ui-monospace, Menlo, monospace; margin-bottom: 10px; color: #737d86; }
+    button {
+      width: 100%; margin-top: 6px; padding: 9px; border: 1px solid #2a3138; border-radius: 0; cursor: pointer;
+      font: 500 12.5px ui-sans-serif, system-ui, sans-serif; background: transparent; color: #e6e9eb;
     }
-    .card {
-      background: #0b1120;
-      border: 1px solid #1e293b;
-      border-radius: 8px;
-      padding: 10px;
-      margin-top: 8px;
+    #extract { background: #c8d25b; border-color: #c8d25b; color: #14170a; }
+    #download { display: none; }
+    textarea {
+      width: 100%; box-sizing: border-box; height: 70px; margin-top: 8px; resize: vertical;
+      background: #13171b; color: #e6e9eb; border: 1px solid #2a3138; border-radius: 0; padding: 6px;
+      font: 11px ui-monospace, Menlo, monospace;
     }
+    #out { margin-top: 12px; }
+    .toggle { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 2px; color: #a4adb5; cursor: pointer; }
+    .toggle input { margin: 2px 0 0; accent-color: #c8d25b; }
+    .toggle strong { color: #e6e9eb; font-weight: 500; }
   </style>
 </head>
 <body>
-  <div class="badge">#BuildHybridAI 2026 • firebase/ai</div>
-  <h3 style="margin: 0 0 4px 0;">Torqra Airworthiness AR</h3>
-  <p style="margin: 0; color: #94a3b8; font-size: 11px;">
-    Vision-Guided Door-Plug Bolt & Cotter-Pin Verification (FAA AD 2024-02-51).
-  </p>
-  <div class="card">
-    <div><strong>Stage 1 Vision Reflex:</strong> PREFER_ON_DEVICE (Nano 4)</div>
-    <div><strong>ITAR / Badge Guard:</strong> ONLY_ON_DEVICE</div>
-    <div><strong>Stage 2 FAA Cortex:</strong> PREFER_IN_CLOUD (Gemini Flash)</div>
-  </div>
+  <h1>Torqra</h1>
+  <p>Select text on an airworthiness directive or maintenance page, then extract the hardware checklist. Firebase AI Logic runs it on this device with Gemini Nano, and falls back to the cloud only when Nano is not available. Identifiers are redacted first.</p>
+  <div id="status">Checking on-device model…</div>
+  <div id="route" class="tq-sub"></div>
+  <label class="toggle"><input type="checkbox" id="ondevice" /> <span><strong>On-device only</strong>: never use the cloud, for ITAR or proprietary text.</span></label>
+  <button id="download">Download Gemini Nano</button>
+  <button id="extract">Extract from selection</button>
+  <textarea id="paste" placeholder="…or paste text here"></textarea>
+  <div id="out"></div>
+  <script src="render.js"></script>
+  <script src="popup.js"></script>
 </body>
 </html>
