@@ -1,0 +1,7 @@
+Torqra.xcodeproj/
+Torqra/GoogleService-Info.plist
+Torqra/Info.plist
+# Local build output (xcodebuild -derivedDataPath build/DerivedData)
+build/
+DerivedData/
+xcuserdata/

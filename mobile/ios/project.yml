@@ -1,0 +1,47 @@
+# XcodeGen spec. Generate the Xcode project with:  brew install xcodegen && xcodegen
+name: Torqra
+options:
+  bundleIdPrefix: com.torqra
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    # Hybrid on-device inference arrived in Firebase AI Logic 12.13.0 (Swift Package Manager only).
+    # This app was compiled against 12.19.3, so that is the floor.
+    from: 12.19.3
+targets:
+  Torqra:
+    type: application
+    platform: iOS
+    # Torqra/GoogleService-Info.plist (git-ignored) is picked up from this folder as a resource
+    # when present; the app builds without it.
+    sources: [Torqra]
+    dependencies:
+      # Firebase AI Logic: SPM product and Swift module are both "FirebaseAILogic"
+      # (the old "FirebaseAI" product is a deprecated re-export wrapper).
+      - package: Firebase
+        product: FirebaseAILogic
+      - package: Firebase
+        product: FirebaseAppCheck
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseRemoteConfig
+    info:
+      path: Torqra/Info.plist
+      properties:
+        CFBundleDisplayName: Torqra
+        NSCameraUsageDescription: Torqra uses the camera to check that fasteners are physically installed.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeRight]
+        UILaunchScreen: {}
+        # Landscape-right only, so opt out of iPad multitasking (required for a single orientation).
+        UIRequiresFullScreen: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.torqra.hybrid
+        SWIFT_VERSION: "5.10"
+        TARGETED_DEVICE_FAMILY: "1,2"
