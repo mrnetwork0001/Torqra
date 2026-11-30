@@ -10,8 +10,6 @@ Built for Google Firebase **#BuildHybridAI 2026** · Hackathon prototype, not ye
 
 ![Torqra workbench catching a missing bolt at UR-02: Do not dispatch, read on device by Gemini Nano](docs/gallery/01-hero.png)
 
-**Watch the 2:56 demo:** [![Torqra demo video](https://img.youtube.com/vi/hecDZ1R9JFk/maxresdefault.jpg)](https://www.youtube.com/watch?v=hecDZ1R9JFk)
-
 ---
 
 ## Why it exists
