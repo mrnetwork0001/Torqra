@@ -1,0 +1,25 @@
+{
+  "source": "NTSB Aviation Investigation Report AIR-25-04, In-Flight Separation of Left Mid Exit Door Plug, Alaska Airlines Flight 1282, Boeing 737-9, N704AL, Portland, Oregon, January 5, 2024 (adopted June 24, 2025)",
+  "url": "https://www.ntsb.gov/investigations/AccidentReports/Reports/AIR2504.pdf",
+  "investigation": "DCA24MA063",
+  "investigationUrl": "https://www.ntsb.gov/investigations/Pages/DCA24MA063.aspx",
+  "pressRelease": "https://www.ntsb.gov/news/press-releases/Pages/nr20250624.aspx",
+  "fetchedUtc": "2026-11-30T03:45:00Z",
+  "facts": {
+    "date": "January 5, 2024",
+    "aircraft": "Boeing 737-9, N704AL, Alaska Airlines flight 1282",
+    "altitudeFt": 14830,
+    "bolts": 4,
+    "plugInches": { "width": 29, "height": 59 },
+    "blanketsDate": "September 20, 2023"
+  },
+  "quotes": [
+    { "pdfPage": 10, "text": "experienced an in-flight separation of the left mid exit door (MED) plug and rapid depressurization when climbing through about 14,830 ft after takeoff from Portland International Airport (PDX), Portland, Oregon." },
+    { "pdfPage": 10, "text": "the four bolts that secured the left MED plug to prevent it from moving upward vertically were missing before the newly manufactured airplane was delivered to Alaska Airlines." },
+    { "pdfPage": 10, "text": "Boeing personnel had opened the left MED plug (which inherently required removing the four bolts and associated hardware) to allow access for rivet rework" },
+    { "pdfPage": 59, "text": "removing the four bolts (and associated castle nuts, cotter pins, and washers) that secured the plug." },
+    { "pdfPage": 105, "text": "the installation of the insulation blankets that covered the interior of the left MED plug, obscuring from view the area where the bolts were missing. Without a removal record ... there was no indication of the steps needed to properly close the plug and that quality assurance signoffs were needed" },
+    { "pressRelease": true, "text": "The absence of proper documentation of the door plug work meant no quality assurance inspection" }
+  ],
+  "note": "The app copy and the repo README say 'about 16,000 ft'; the NTSB final report says 'about 14,830 ft'. The film uses the final report."
+}

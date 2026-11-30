@@ -1,0 +1,431 @@
+{
+ "note": "Parsed from the real app by scripts/proof.mjs. Times are UTC.",
+ "records": {
+  "readUtc": "2026-11-30T10:39:23.496Z",
+  "count": 100,
+  "chainsVerified": 29,
+  "chainsTotal": 29,
+  "waitingToSync": 0,
+  "source": "Live · Cloud Firestore · all devices",
+  "verifiedLine": "All 29 chain(s) verified: every hash link intact."
+ },
+ "remoteConfig": {
+  "readUtc": "2026-11-30T03:47:01.081Z",
+  "sourceLine": "From Remote Config (live). Torque values are illustrative, not maintenance data.",
+  "torqueSpecFtLbs": 45,
+  "escalationThreshold": 0.72,
+  "minVisionConfidence": 0.6,
+  "cloudModel": "gemini-3-flash-preview"
+ },
+ "board": {
+  "readUtc": "2026-11-30T03:46:17.338Z",
+  "chainsLine": "27 record chain(s) verified",
+  "feed": "Live · Cloud Firestore · all devices"
+ },
+ "flow": {
+  "note": "Recorded on the project's dev server (the live build's commit), against the live Firebase project, in headless Chrome without Gemini Nano: every model read ran in the cloud.",
+  "decision": {
+   "readUtc": "2026-11-30T10:16:10.865Z",
+   "decision": {
+    "label": "DO NOT DISPATCH",
+    "visuallyVerified": "3/5",
+    "recordMismatch": "2",
+    "readBy": "On device",
+    "latency": "12540 ms",
+    "cloudCalls": "1",
+    "signatures": "0/2",
+    "recordChain": "1 linked"
+   }
+  },
+  "readout": {
+   "readUtc": "2026-11-30T10:16:27.840Z",
+   "decision": {
+    "label": "DO NOT DISPATCH",
+    "visuallyVerified": "3/5",
+    "recordMismatch": "2",
+    "readBy": "On device",
+    "latency": "12540 ms",
+    "cloudCalls": "2",
+    "signatures": "0/2",
+    "recordChain": "2 linked"
+   },
+   "attempts": [
+    "Primary · prefer_on_device · ran ON_DEVICE",
+    "Cloud second opinion · only_in_cloud · ran IN_CLOUD · gemini-3.5-flash-lite"
+   ],
+   "models": [
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview"
+   ],
+   "latenciesMs": [
+    12540,
+    12540,
+    17426,
+    4026,
+    12540,
+    12540,
+    17426,
+    17426
+   ],
+   "primaryLatencyMs": 12540,
+   "secondLatencyMs": 17426,
+   "fallbackLine": "gemini-3-flash-preview unavailable; answered by gemini-3.5-flash-lite",
+   "escalation": "Score 0.98 ≥ threshold 0.72: escalate to cloud cortex"
+  },
+  "cortex": {
+   "readUtc": "2026-11-30T10:16:45.130Z",
+   "decision": {
+    "label": "DO NOT DISPATCH",
+    "visuallyVerified": "3/5",
+    "recordMismatch": "2",
+    "readBy": "On device",
+    "latency": "12540 ms",
+    "cloudCalls": "2",
+    "signatures": "0/2",
+    "recordChain": "2 linked"
+   },
+   "headline": "Cloud cortex on gemini-3-flash-preview: 9 tool call(s) executed",
+   "tools": [
+    "lookupFastenerSpec",
+    "lockFlightReleaseInterlock",
+    "highlightLaserReticle",
+    "synthesizeRepairOverlaySchematic"
+   ],
+   "toolCallCount": 9,
+   "refusedLine": null,
+   "measured": "IN_CLOUD · 4026 ms measured",
+   "verdict": "GROUND STOP",
+   "sequence": [
+    "lookupFastenerSpec RAN",
+    "lookupFastenerSpec RAN",
+    "lookupFastenerSpec RAN",
+    "lookupFastenerSpec RAN",
+    "lookupFastenerSpec RAN",
+    "lockFlightReleaseInterlock RAN",
+    "highlightLaserReticle RAN",
+    "highlightLaserReticle RAN",
+    "synthesizeRepairOverlaySchematic RAN"
+   ]
+  },
+  "clear": {
+   "readUtc": "2026-11-30T10:17:56.455Z",
+   "decision": {
+    "label": "AWAITING SIGNATURES",
+    "visuallyVerified": "5/5",
+    "recordMismatch": "0",
+    "readBy": "On device",
+    "latency": "16624 ms",
+    "cloudCalls": "3",
+    "signatures": "Rules pass · 2 inspectors must sign",
+    "recordChain": "3 linked"
+   }
+  },
+  "sign": {
+   "readUtc": "2026-11-30T10:18:03.812Z",
+   "decision": {
+    "label": "AWAITING SIGNATURES",
+    "visuallyVerified": "5/5",
+    "recordMismatch": "0",
+    "readBy": "On device",
+    "latency": "16624 ms",
+    "cloudCalls": "3",
+    "signatures": "Rules pass · 2 inspectors must sign",
+    "recordChain": "3 linked"
+   },
+   "dialog": "Sign release\nInstall & torque all\nReset\nReport\nVISUALLY VERIFIED\n5/5\nRECORD MISMATCH"
+  },
+  "report": {
+   "readUtc": "2026-11-30T10:18:15.323Z",
+   "decision": {
+    "label": "AWAITING SIGNATURES",
+    "visuallyVerified": "5/5",
+    "recordMismatch": "0",
+    "readBy": "On device",
+    "latency": "16624 ms",
+    "cloudCalls": "3",
+    "signatures": "Rules pass · 2 inspectors must sign",
+    "recordChain": "3 linked"
+   },
+   "frameHashes": [],
+   "chainLine": null,
+   "headHash": null
+  },
+  "policyBefore": {
+   "readUtc": "2026-11-30T10:18:38.270Z",
+   "decision": {
+    "label": "AWAITING SIGNATURES",
+    "visuallyVerified": "5/5",
+    "recordMismatch": "0",
+    "readBy": "On device",
+    "latency": "16624 ms",
+    "cloudCalls": "3",
+    "signatures": "Rules pass · 2 inspectors must sign",
+    "recordChain": "3 linked"
+   }
+  },
+  "policyRaised": {
+   "readUtc": "2026-11-30T10:18:43.085Z",
+   "decision": {
+    "label": "REWORK REQUIRED",
+    "visuallyVerified": "1/5",
+    "recordMismatch": "0",
+    "readBy": "On device",
+    "latency": "16624 ms",
+    "cloudCalls": "3",
+    "signatures": "0/2",
+    "recordChain": "6 linked"
+   }
+  },
+  "itar": {
+   "readUtc": "2026-11-30T10:18:50.748Z",
+   "decision": {
+    "label": "REWORK REQUIRED",
+    "visuallyVerified": "1/5",
+    "recordMismatch": "0",
+    "readBy": "On device",
+    "latency": "16624 ms",
+    "cloudCalls": "3",
+    "signatures": "0/2",
+    "recordChain": "6 linked"
+   }
+  },
+  "pull": {
+   "readUtc": "2026-11-30T10:20:15.926Z",
+   "decision": {
+    "label": "DO NOT DISPATCH",
+    "visuallyVerified": "4/5",
+    "recordMismatch": "1",
+    "readBy": "On device",
+    "latency": "8062 ms",
+    "cloudCalls": "5",
+    "signatures": "0/2",
+    "recordChain": "14 linked"
+   }
+  },
+  "proof": {
+   "readUtc": "2026-11-30T10:20:29.418Z",
+   "decision": {
+    "label": "DO NOT DISPATCH",
+    "visuallyVerified": "4/5",
+    "recordMismatch": "1",
+    "readBy": "On device",
+    "latency": "8062 ms",
+    "cloudCalls": "5",
+    "signatures": "0/2",
+    "recordChain": "14 linked"
+   },
+   "panel": "HYBRID PROOF · THIS SESSION, MEASURED\nOn-device median 0.2× faster than cloud in this session.\nON-DEVICE ANSWERS\n50%\n5 of 10 model answers\nMEDIAN LATENCY ON DEVICE\n12540 ms\np90 22462 ms · 5 samples\nMEDIAN LATENCY IN CLOUD\n2694 ms\np90 17426 ms · 4 samples\nCLOUD CALLS AVOIDED\n15\n5 on-device scans + 10 rule-only re-checks · 5 made\nFRAMES THAT NEVER LEFT THE DEVICE\n1/5\nno cloud attempt for that frame\nTORQRA\nDWGTQR-001\nREV1.1\nLICENCEApache-2.0\nHome\nRecords\nRouting & policy\nTest panel\n\nDemo software, not for use on real aircraft. Part numbers, torque values and directive references are illustrative, not maintenance data. AI findings are advisory: release belongs to deterministic rules and two inspectors."
+  },
+  "end": {
+   "readUtc": "2026-11-30T10:22:03.837Z",
+   "decision": {
+    "label": "DO NOT DISPATCH",
+    "visuallyVerified": "4/5",
+    "recordMismatch": "1",
+    "readBy": "On device",
+    "latency": "8062 ms",
+    "cloudCalls": "5",
+    "signatures": "0/2",
+    "recordChain": "15 linked"
+   }
+  }
+ },
+ "ondevice": {
+  "note": "Recorded in a headed, branded Chrome with a fresh profile in which Chrome downloaded or holds Gemini Nano; the dev server (same build), the live Firebase project.",
+  "availability": "available",
+  "availabilityUtc": "2026-11-30T10:11:43.884Z",
+  "readout": {
+   "readUtc": "2026-11-30T10:13:00.355Z",
+   "attempts": [
+    "Primary · prefer_on_device · ran no result",
+    "Cloud second opinion · only_in_cloud · ran IN_CLOUD · gemini-3.5-flash-lite"
+   ],
+   "primaryLatencyMs": 18191,
+   "latenciesMs": [
+    45005,
+    18191
+   ],
+   "notes": [
+    "Cloud second opinion · only_in_cloud · ran IN_CLOUD · gemini-3.5-flash-lite",
+    "gemini-3-flash-preview unavailable; answered by gemini-3.5-flash-lite"
+   ]
+  },
+  "decision": {
+   "label": "DO NOT DISPATCH",
+   "visuallyVerified": "3/5",
+   "recordMismatch": "2",
+   "readBy": "No model",
+   "latency": "—",
+   "cloudCalls": "1",
+   "signatures": "0/2",
+   "recordChain": "1 linked"
+  },
+  "end": {
+   "label": "DO NOT DISPATCH",
+   "visuallyVerified": "3/5",
+   "recordMismatch": "2",
+   "readBy": "No model",
+   "latency": "—",
+   "cloudCalls": "2",
+   "signatures": "0/2",
+   "recordChain": "2 linked"
+  },
+  "cloudCalls": [
+   {
+    "t": "2026-11-30T10:12:46.928Z",
+    "model": "gemini-3.5-flash-lite",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:12:50.157Z",
+    "model": "gemini-3-flash-preview",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:12:52.417Z",
+    "model": "gemini-3-flash-preview",
+    "status": 200,
+    "appCheck": true
+   }
+  ]
+ },
+ "extension": {
+  "url": "https://www.federalregister.gov/documents/2024/02/12/2024-02930/airworthiness-directives-the-boeing-company-airplanes",
+  "title": "Federal Register :: Airworthiness Directives; The Boeing Company Airplanes",
+  "readUtc": "2026-11-30T10:31:06.519Z",
+  "hud": "TORQRA\nExtract selection\nCLOSE\nON_DEVICE · Gemini Nano · 19178 ms · redacted 0\nRan on this device. Nothing was uploaded.\nAirworthiness Directive\nApplies to: aft rudder quadrant\nCompliance: Within 30 days after the effective date of this AD\nHARDWARE (3)\nbolts\nmissing bolts\nnuts\nmissing nuts\nwashers\nmissing washers\nINSPECTION STEPS\nperform a one-time detailed visual inspection\nperform a remote video inspection\ninspect for a gap between the bolt/nut/washer and quadrant\ninspect for insufficient thread protrusion\nExtracted by a small model. Check against the source document.",
+  "route": "ON_DEVICE · Gemini Nano · 19178 ms · redacted 0"
+ },
+ "devAppCheck": "Active · reCAPTCHA Enterprise",
+ "boardAfter": {
+  "readUtc": "2026-11-30T10:22:06.934Z",
+  "top": "HANGAR\nHangar board\n\nEvery assembly, from every device, live. A phone scans in the bay and this screen changes within a second.\n\nLive · Cloud Firestore · all devices\n30 record chain(s) verified\nAlert me on mismatch\nMED · ASSEMBLY\n2M AGO\nBoeing 737-9 Mid-Cabin Exit Door Plug (MED Plug)\nRECORD MISMATCH\n\nChecklist says done, camera says no\n\nDevice\nweb\nSeen\n4/5 · on_device\nSync\nsynced\nFCC · ASSEMBLY\nFlight-Control Computer (FCC) Avionics Bay & Lockwire Harness\nNO INSPECTIONS\n\nNothing recorded yet\n\nLEAP · ASSEMBLY\nCFM LEAP-1B High-Pressure Fuel Manifold & Case Flange\nNO INSPECTIONS\n\nNothing recorded yet\n\nLIVE FEED · EVERY DEVICE\nALL RECORDS\nCORTEX\nMED · ground stop mandatory\nweb · 1m ago · #14 · hash linked\nRECORD MISMATCH\nMED · Checklist says done, camera says no\nweb · 2m ago · #13 · hash linked\nRECORD MISMATCH\nMED · Checklist says done, camera says no\nandroid · 2m ago\nCORTEX\nMED · ground st"
+ },
+ "aiLogicPreflights": 2,
+ "aiLogic": {
+  "calls": 15,
+  "withAppCheckHeader": 15,
+  "statuses": {
+   "200": 9,
+   "429": 5,
+   "503": 1
+  },
+  "models": [
+   "gemini-3-flash-preview",
+   "gemini-3.5-flash-lite"
+  ],
+  "log": [
+   {
+    "t": "2026-11-30T10:15:52.301Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 503,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:16:07.303Z",
+    "model": "gemini-3.5-flash-lite",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:16:09.750Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:16:11.972Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:17:52.916Z",
+    "model": "gemini-3.5-flash-lite",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:18:41.541Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:18:41.707Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 429,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:18:42.700Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 429,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:18:55.175Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:18:56.242Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:18:58.506Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 429,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:19:11.058Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 429,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:19:19.342Z",
+    "model": "gemini-3.5-flash-lite",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:20:11.919Z",
+    "model": "gemini-3.5-flash-lite",
+    "method": "generateContent",
+    "status": 200,
+    "appCheck": true
+   },
+   {
+    "t": "2026-11-30T10:20:14.356Z",
+    "model": "gemini-3-flash-preview",
+    "method": "generateContent",
+    "status": 429,
+    "appCheck": true
+   }
+  ]
+ },
+ "firestoreRequests": {
+  "count": 32,
+  "writeChannel": 24
+ }
+}
