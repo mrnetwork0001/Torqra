@@ -1,3 +1,4 @@
+import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import {
   getAI,
   getGenerativeModel,
@@ -5,8 +6,10 @@ import {
   InferenceMode,
   InferenceSource,
   Schema,
+  type AI,
   type FunctionDeclaration,
   type GenerativeModel,
+  type HybridParams,
   type Part,
 } from "firebase/ai";
 import {
@@ -16,740 +19,1049 @@ import {
   type TorqraRemotePolicy,
 } from "./firebase";
 import {
-  computeNodeState,
-  type FastenerIntegrityState,
+  VISION_JSON_SCHEMA,
+  assignDetectionsToNodes,
+  buildLocatePrompt,
+  buildRemediationSteps,
+  buildVisionPrompt,
+  computeEscalationScore,
+  fastThinking,
+  visionReportedDefects,
+  cloudModelChain,
+  isRetryableCloudError,
+  decideInterlock,
+  fuseInspection,
+  mergeVisionFindings,
+  parseLocateResponse,
+  parseVisionResponse,
+  scrubSensitiveText,
+  type FusedFastenerResult,
   type HardwareBlueprint,
   type HardwareFastenerNode,
-} from "./blueprints";
+  type InspectionSourceKind,
+  type InterlockDecision,
+  type ScrubResult,
+  type ToolExecution,
+  type VisionFindings,
+} from "./inspection-core";
 
 export { InferenceMode, InferenceSource };
 
-export interface LaserBoundingReticle {
-  nodeId: string;
-  code: string;
-  label: string;
-  xPct: number;
-  yPct: number;
-  state: FastenerIntegrityState;
-  colorHex: string;
-  torqueReadout: string;
-  actionRequired: string;
+// ---------------------------------------------------------------------------
+// SDK setup
+// ---------------------------------------------------------------------------
+
+const LOCAL_ONLY_APP_NAME = "torqra-on-device-only";
+let cloudAI: AI | null = null;
+let localAI: AI | null = null;
+const modelCache = new Map<string, GenerativeModel>();
+
+/**
+ * With a Firebase project, the normal app is used and cloud + on-device both work.
+ * Without one, an app with placeholder options is created purely so the SDK can drive
+ * Chrome's built-in model: on-device inference never touches the network, so no real
+ * key is needed. Cloud calls are never attempted in that mode.
+ */
+function getTorqraAI(): { ai: AI; cloudAvailable: boolean } {
+  if (hasLiveFirebaseCredentials()) {
+    if (!cloudAI) {
+      initFirebaseAppCheck();
+      cloudAI = getAI(getFirebaseApp(), { backend: new GoogleAIBackend() });
+    }
+    return { ai: cloudAI, cloudAvailable: true };
+  }
+  if (!localAI) {
+    const existing = getApps().find((a) => a.name === LOCAL_ONLY_APP_NAME);
+    const app: FirebaseApp =
+      existing ??
+      initializeApp(
+        { apiKey: "on-device-only", projectId: "on-device-only", appId: "on-device-only" },
+        LOCAL_ONLY_APP_NAME
+      );
+    localAI = getAI(app, { backend: new GoogleAIBackend() });
+  }
+  return { ai: localAI, cloudAvailable: false };
 }
 
-export interface VisionReflexFrameAudit {
-  id: string;
-  timestamp: string;
-  blueprintId: string;
-  blueprintTitle: string;
-  airworthinessStatus:
-    | "FLIGHT_RELEASE_LOCKED"
-    | "CAUTION_TORQUE_DRIFT"
-    | "AIRWORTHY_VERIFIED";
-  flightInterlockEngaged: boolean;
-  totalNodesScanned: number;
-  verifiedCount: number;
-  missingBoltCount: number;
-  missingCotterPinCount: number;
-  underTorquedCount: number;
-  structuralCrackCount: number;
-  reticles: LaserBoundingReticle[];
-  rawMechanicNote: string;
-  scrubbedMechanicNote: string;
-  itarRedactedCount: number;
-  itarTypesFound: string[];
-  escalationScore: number;
-  escalateToCortex: boolean;
-  escalationReason: string;
-  immediateHangarCommand: string;
-  canvasSnapshotPreview?: string;
-  inferenceModeUsed: InferenceMode;
-  inferenceSource: InferenceSource;
-  latencyMs: number;
-  estimatedCloudCostSavedUsd: number;
-  modelExecuted: string;
+function getModel(cacheKey: string, params: HybridParams): GenerativeModel {
+  const { ai, cloudAvailable } = getTorqraAI();
+  const key = `${cloudAvailable ? "cloud" : "local"}|${cacheKey}|${params.mode}`;
+  let model = modelCache.get(key);
+  if (!model) {
+    model = getGenerativeModel(ai, params);
+    modelCache.set(key, model);
+  }
+  return model;
 }
 
-export interface ExecutedFunctionCallLog {
-  functionName: string;
-  args: Record<string, unknown>;
-  executionResult: string;
+const IMAGE_TEXT_INPUTS = [{ type: "image" as const }, { type: "text" as const, languages: ["en"] }];
+const TEXT_OUTPUT = [{ type: "text" as const, languages: ["en"] }];
+
+function now(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
-export interface CortexAirworthinessReport {
-  id: string;
-  parentAuditId: string;
-  timestamp: string;
-  directiveCode: string;
-  verdict:
-    | "GROUND_STOP_MANDATORY"
-    | "TORQUE_REWORK_REQUIRED"
-    | "FAA_AD_COMPLIANT_RELEASE";
-  headline: string;
-  engineeringAnalysis: string;
-  remediationProtocol: string;
-  executedFunctionCalls: ExecutedFunctionCallLog[];
-  repairSchematicOverlay: {
-    active: boolean;
-    targetCodes: string[];
-    torqueVectorNm: number;
-    torqueVectorFtLbs: number;
-    cotterPinSpec: string;
-    boltSpec: string;
-  };
-  citations: Array<{
-    title: string;
-    source: string;
-    url: string;
-  }>;
-  inferenceModeUsed: InferenceMode;
-  inferenceSource: InferenceSource;
-  latencyMs: number;
-  modelExecuted: string;
-  reverseFallbackTriggered: boolean;
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }
 
-export interface OnDeviceHardwareStatus {
-  chromePromptApiDetected: boolean;
-  deviceModelState:
-    | "READY_ON_DEVICE"
-    | "DOWNLOADABLE"
-    | "CLOUD_FALLBACK_ACTIVE"
-    | "INITIALIZING";
-  downloadProgress: number;
-  hardwareLabel: string;
-  sdkBackend: string;
+const MODEL_CALL_TIMEOUT_MS = 45000;
+
+/** Never let a hung model call freeze the inspection loop. */
+function withTimeout<T>(p: Promise<T>, label: string, ms = MODEL_CALL_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`${label} timed out after ${ms / 1000}s`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      }
+    );
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Cloud model fallback
+// ---------------------------------------------------------------------------
+
+/** Per-attempt limit for each kind of cloud call; Search grounding runs a web search first. */
+const CLOUD_ATTEMPT_TIMEOUT_MS: Record<string, number> = { "Vision call": 15000, "Search grounding": 45000, Cortex: 35000 };
+const DEFAULT_CLOUD_ATTEMPT_TIMEOUT_MS = 25000;
+const CLOUD_FALLBACK_DEFAULT = "gemini-3-flash-preview";
+const SICK_MODEL_REST_MS = 10 * 60 * 1000;
+/**
+ * Models that failed recently, per kind of call, and until when (epoch ms) they are skipped.
+ * Per kind, so a slow Search grounding call never benches the model the vision scan uses.
+ */
+const sickUntil: Record<string, Record<string, number>> = {};
+
+export interface CloudModelUse {
+  /** The cloud model that answered. */
+  model: string;
+  /** Models tried first that were overloaded, timed out or retired. */
+  skipped: Array<{ model: string; error: string }>;
 }
 
 /**
- * Official Firebase AI Logic Structured Output Schema for Stage 1 On-Device Vision Reflex.
+ * Runs a cloud call on the Remote Config model; if that model is overloaded, hangs or is
+ * retired, retries on the next fallback model and rests the failed one for 10 minutes, so the
+ * next scan goes straight to a model that works.
  */
+async function withCloudModelFallback<T>(
+  primary: string,
+  label: string,
+  run: (model: string) => Promise<T>
+): Promise<{ value: T } & CloudModelUse> {
+  const resting = (sickUntil[label] ??= {});
+  const chain = cloudModelChain(primary, resting);
+  const limit = CLOUD_ATTEMPT_TIMEOUT_MS[label] ?? DEFAULT_CLOUD_ATTEMPT_TIMEOUT_MS;
+  const skipped: CloudModelUse["skipped"] = [];
+  for (let i = 0; i < chain.length; i++) {
+    const model = chain[i];
+    try {
+      const value = await withTimeout(run(model), `${label} (${model})`, limit);
+      return { value, model, skipped };
+    } catch (e) {
+      const msg = errorMessage(e);
+      if (i === chain.length - 1 || !isRetryableCloudError(msg)) {
+        throw new Error(skipped.length ? `${msg} (also tried: ${skipped.map((x) => x.model).join(", ")})` : msg);
+      }
+      resting[model] = Date.now() + SICK_MODEL_REST_MS;
+      skipped.push({ model, error: msg });
+    }
+  }
+  throw new Error(`${label}: no cloud model available`);
+}
+
+function fallbackNote(use: CloudModelUse): string | undefined {
+  return use.skipped.length
+    ? `${use.skipped.map((x) => x.model).join(", ")} unavailable; answered by ${use.model}`
+    : undefined;
+}
+
+/**
+ * True only when Chrome says the model is already on this device. Checked before any
+ * ONLY_ON_DEVICE call: if the model is merely "downloadable", the SDK would start a
+ * multi-gigabyte download and wait for it inside the request.
+ */
+const readinessCache = new Map<boolean, { ready: boolean; at: number }>();
+const READINESS_TTL_MS = 20000;
+
+async function onDeviceModelReady(withImage: boolean): Promise<boolean> {
+  const lm = languageModelGlobal();
+  if (!lm?.availability) return false;
+  const cached = readinessCache.get(withImage);
+  if (cached && Date.now() - cached.at < READINESS_TTL_MS) return cached.ready;
+  let ready = false;
+  try {
+    const avail = await withTimeout(
+      lm.availability({
+        expectedInputs: withImage ? IMAGE_TEXT_INPUTS : [{ type: "text", languages: ["en"] }],
+        expectedOutputs: TEXT_OUTPUT,
+      }),
+      "Model availability check",
+      5000
+    );
+    ready = avail === "available" || avail === "readily";
+  } catch {
+    ready = false;
+  }
+  readinessCache.set(withImage, { ready, at: Date.now() });
+  return ready;
+}
+
+const NO_DEVICE_MODEL_MESSAGE =
+  "On-device model is not available: Gemini Nano is not downloaded in this browser (download it under Routing & policy), or this browser has no Prompt API.";
+
+// ---------------------------------------------------------------------------
+// Schemas and tools
+// ---------------------------------------------------------------------------
+
+/** Cloud structured-output schema (on-device uses the equivalent plain JSON Schema). */
 export const VISION_REFLEX_SCHEMA = Schema.object({
   properties: {
-    airworthinessStatus: Schema.enumString({
-      enum: [
-        "FLIGHT_RELEASE_LOCKED",
-        "CAUTION_TORQUE_DRIFT",
-        "AIRWORTHY_VERIFIED",
-      ],
+    fasteners: Schema.array({
+      items: Schema.object({
+        properties: {
+          code: Schema.string(),
+          boltPresent: Schema.boolean(),
+          cotterPinPresent: Schema.boolean(),
+          crackVisible: Schema.boolean(),
+          confidence: Schema.number({ description: "0 to 1" }),
+          observation: Schema.string({ description: "What is actually visible, under 12 words" }),
+        },
+      }),
     }),
-    flightInterlockEngaged: Schema.boolean({
-      description:
-        "True if any bolt, castle nut, or split cotter pin is missing or under-torqued.",
-    }),
-    escalationScore: Schema.number({
-      description:
-        "Severity score 0.0 to 1.0 determining whether to trigger Cloud Airworthiness Cortex.",
-    }),
-    escalateToCortex: Schema.boolean(),
-    escalationReason: Schema.string(),
-    immediateHangarCommand: Schema.string({
-      description: "Sub-second point-of-work instruction for the A&P mechanic.",
-    }),
+    immediateHangarCommand: Schema.string(),
   },
 });
 
-/**
- * Official Firebase AI Logic Function Declarations (`FunctionDeclarationsTool`)
- * allowing Gemini to physically lock the flight-release switch and render AR schematics on the canvas.
- */
 export const TORQRA_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
+  {
+    name: "lookupFastenerSpec",
+    description:
+      "Returns the spec and current inspection state of one fastener: part number, target torque, logged torque, what the camera saw, and whether the checklist claims it is complete.",
+    parameters: Schema.object({ properties: { fastenerCode: Schema.string() } }),
+  },
   {
     name: "lockFlightReleaseInterlock",
     description:
-      "Physically locks or unlocks the aircraft flight-release sign-off interlock when missing bolts, missing cotter pins, or torque deficits are detected.",
+      "Locks the flight-release sign-off interlock. Requests to unlock are refused while the airworthiness rules still find a defect.",
     parameters: Schema.object({
       properties: {
         locked: Schema.boolean(),
-        directiveCode: Schema.string(),
-        affectedFasteners: Schema.array({ items: Schema.string() }),
         reason: Schema.string(),
+        affectedFasteners: Schema.array({ items: Schema.string() }),
       },
     }),
   },
   {
     name: "highlightLaserReticle",
-    description:
-      "Snaps an AR laser target reticle and torque callout vector onto a specific defective fastener on the hardware workbench canvas.",
+    description: "Highlights one fastener on the mechanic's AR view.",
     parameters: Schema.object({
       properties: {
         fastenerCode: Schema.string(),
-        severity: Schema.enumString({
-          enum: ["CRITICAL_RED", "CAUTION_AMBER", "VERIFIED_GREEN"],
-        }),
-        requiredTorqueFtLbs: Schema.number(),
-        partNumber: Schema.string(),
+        severity: Schema.enumString({ enum: ["CRITICAL_RED", "CAUTION_AMBER"] }),
       },
     }),
   },
   {
     name: "synthesizeRepairOverlaySchematic",
     description:
-      "Renders a visual vector repair schematic overlay on the hardware canvas showing bolt insertion axis, castle nut alignment, and split cotter pin bend angles.",
+      "Shows repair callouts on the AR view for the given fasteners, with up to 6 short ordered rework steps.",
     parameters: Schema.object({
       properties: {
-        blueprintId: Schema.string(),
         targetFastenerCodes: Schema.array({ items: Schema.string() }),
-        torqueSpecFtLbs: Schema.number(),
-        cotterPinPart: Schema.string(),
+        steps: Schema.array({ items: Schema.string() }),
       },
     }),
   },
 ];
 
-/**
- * Factory creating a Firebase AI Logic GenerativeModel configured for Multimodal Hybrid Inference.
- */
-export function createTorqraHybridModel(
-  mode: InferenceMode,
-  cloudModelName = "gemini-2.5-flash",
-  stage: "VISION_REFLEX" | "CLOUD_CORTEX_TOOLS" | "CLOUD_SEARCH_GROUNDED" = "VISION_REFLEX"
-): GenerativeModel {
-  initFirebaseAppCheck();
-  const app = getFirebaseApp();
-  const ai = getAI(app, { backend: new GoogleAIBackend() });
+// ---------------------------------------------------------------------------
+// On-device model status
+// ---------------------------------------------------------------------------
 
-  return getGenerativeModel(ai, {
+export type DeviceModelState =
+  | "AVAILABLE"
+  | "DOWNLOADABLE"
+  | "DOWNLOADING"
+  | "UNAVAILABLE"
+  | "NO_PROMPT_API"
+  | "CHECKING";
+
+export interface OnDeviceHardwareStatus {
+  state: DeviceModelState;
+  downloadProgress: number | null;
+  label: string;
+}
+
+type LanguageModelGlobal = {
+  availability?: (opts?: unknown) => Promise<string>;
+};
+
+function languageModelGlobal(): LanguageModelGlobal | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as unknown as { LanguageModel?: LanguageModelGlobal }).LanguageModel;
+}
+
+/** Reports what Chrome's Prompt API says about a multimodal (image + text) session. */
+export async function probeOnDeviceHardware(): Promise<OnDeviceHardwareStatus> {
+  const lm = languageModelGlobal();
+  if (!lm?.availability) {
+    return {
+      state: "NO_PROMPT_API",
+      downloadProgress: null,
+      label: "No on-device model in this browser",
+    };
+  }
+  try {
+    const avail = await withTimeout(
+      lm.availability({ expectedInputs: IMAGE_TEXT_INPUTS, expectedOutputs: TEXT_OUTPUT }),
+      "Model availability check",
+      8000
+    );
+    const map: Record<string, DeviceModelState> = {
+      available: "AVAILABLE",
+      readily: "AVAILABLE",
+      downloadable: "DOWNLOADABLE",
+      "after-download": "DOWNLOADABLE",
+      downloading: "DOWNLOADING",
+      unavailable: "UNAVAILABLE",
+      no: "UNAVAILABLE",
+    };
+    const state = map[avail] ?? "UNAVAILABLE";
+    const label =
+      state === "AVAILABLE"
+        ? "Gemini Nano (Chrome built-in, image + text)"
+        : state === "DOWNLOADABLE"
+        ? "Gemini Nano available to download"
+        : state === "DOWNLOADING"
+        ? "Gemini Nano downloading"
+        : "This device can't run multimodal Gemini Nano";
+    return { state, downloadProgress: state === "AVAILABLE" ? 100 : null, label };
+  } catch (e) {
+    return { state: "UNAVAILABLE", downloadProgress: null, label: errorMessage(e) };
+  }
+}
+
+/** Triggers the model download through the SDK (must run from a user gesture). */
+export async function initializeOnDeviceModel(onProgress: (pct: number) => void): Promise<void> {
+  const model = visionModel(InferenceMode.PREFER_ON_DEVICE, CLOUD_FALLBACK_DEFAULT);
+  await model.initializeDeviceModel((p: number) => onProgress(Math.round(p * 100)));
+}
+
+// ---------------------------------------------------------------------------
+// Stage 1: vision reflex
+// ---------------------------------------------------------------------------
+
+function visionModel(mode: InferenceMode, cloudModel: string): GenerativeModel {
+  return getModel(`vision:${cloudModel}`, {
     mode,
     onDeviceParams: {
-      createOptions: {
-        // Enables Multimodal ImageBitmapSource + Text on-device in Gemini Nano 4
-        expectedInputs: [
-          { type: "image" },
-          { type: "text", languages: ["en"] },
-        ],
-        expectedOutputs: [{ type: "text", languages: ["en"] }],
-      },
+      createOptions: { expectedInputs: IMAGE_TEXT_INPUTS, expectedOutputs: TEXT_OUTPUT },
+      promptOptions: { responseConstraint: VISION_JSON_SCHEMA },
     },
     inCloudParams: {
-      model: cloudModelName,
-      generationConfig:
-        stage === "VISION_REFLEX"
-          ? {
-              responseMimeType: "application/json",
-              responseSchema: VISION_REFLEX_SCHEMA,
-              maxOutputTokens: 260,
-            }
-          : {
-              maxOutputTokens: 650,
-            },
-      tools:
-        stage === "CLOUD_CORTEX_TOOLS"
-          ? [{ functionDeclarations: TORQRA_FUNCTION_DECLARATIONS }]
-          : stage === "CLOUD_SEARCH_GROUNDED"
-          ? [{ googleSearch: {} }]
-          : undefined,
-      systemInstruction:
-        stage === "VISION_REFLEX"
-          ? "You are Torqra On-Device Vision Reflex, an aerospace fastener, cotter-pin, and torque verification engine running on Gemini Nano 4 & Apple Foundation Models."
-          : "You are Torqra Cloud Airworthiness Cortex. Verify FAA Airworthiness Directives (AD 2024-02-51), invoke lockFlightReleaseInterlock and synthesizeRepairOverlaySchematic tool calls, and output exact A&P remediation protocols.",
+      model: cloudModel,
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: VISION_REFLEX_SCHEMA,
+        temperature: 0,
+        maxOutputTokens: 2048,
+        thinkingConfig: fastThinking(cloudModel),
+      },
     },
   });
 }
 
-/**
- * Probes Chrome / Device NPU for Gemini Nano 4 (`window.LanguageModel`) and supports `model.initializeDeviceModel()`.
- */
-export async function probeOnDeviceHardware(
-  triggerDownloadGesture = false,
-  onProgress?: (pct: number) => void
-): Promise<OnDeviceHardwareStatus> {
-  if (typeof window === "undefined") {
+/** Where a scan is right now: the on-device read, the cloud read, or the cloud second opinion. */
+export type ScanStage = "device" | "cloud" | "second_opinion";
+
+export interface VisionAttempt {
+  stage: "primary" | "cloud_second_opinion";
+  modeRequested: InferenceMode;
+  inferenceSource: InferenceSource | null;
+  latencyMs: number;
+  ok: boolean;
+  error?: string;
+  /** Cloud model that answered, when the call ran in the cloud. */
+  cloudModel?: string;
+  /** Set when the configured cloud model was unavailable and a fallback answered. */
+  fallbackNote?: string;
+}
+
+export type VisionStatus = "ok" | "no_model" | "error" | "unparseable";
+
+export interface VisionReflexFrameAudit {
+  id: string;
+  timestamp: string;
+  blueprintId: string;
+  blueprintTitle: string;
+  directiveCode: string;
+  source: InspectionSourceKind;
+  scrub: ScrubResult;
+  findings: VisionFindings | null;
+  fused: FusedFastenerResult[];
+  decision: InterlockDecision;
+  escalationScore: number;
+  escalateToCortex: boolean;
+  escalationReason: string;
+  immediateHangarCommand: string;
+  visionStatus: VisionStatus;
+  visionError?: string;
+  attempts: VisionAttempt[];
+  inferenceModeUsed: InferenceMode;
+  modeNote: string;
+  inferenceSource: InferenceSource | null;
+  latencyMs: number | null;
+  imagePreview?: string;
+  /** SHA-256 of imagePreview, set by the app after capture. */
+  frameHash?: string;
+}
+
+async function callVision(
+  mode: InferenceMode,
+  cloudModel: string,
+  prompt: string,
+  image: { mimeType: string; data: string } | null,
+  validCodes: string[],
+  stage: VisionAttempt["stage"]
+): Promise<{ attempt: VisionAttempt; findings: VisionFindings | null; status: VisionStatus }> {
+  const start = now();
+  try {
+    const deviceFirst = mode === InferenceMode.ONLY_ON_DEVICE || mode === InferenceMode.PREFER_ON_DEVICE;
+    const deviceReady = deviceFirst ? await onDeviceModelReady(Boolean(image)) : false;
+    if (mode === InferenceMode.ONLY_ON_DEVICE && !deviceReady) {
+      throw new Error(NO_DEVICE_MODEL_MESSAGE);
+    }
+    const parts: Array<string | Part> = [prompt];
+    if (image) parts.push({ type: "inlineData", inlineData: image });
+    // Bound for the cloud: try the fallback models if the configured one is unavailable.
+    const cloudBound =
+      hasLiveFirebaseCredentials() &&
+      (mode === InferenceMode.ONLY_IN_CLOUD ||
+        mode === InferenceMode.PREFER_IN_CLOUD ||
+        (mode === InferenceMode.PREFER_ON_DEVICE && !deviceReady));
+    let use: CloudModelUse = { model: cloudModel, skipped: [] };
+    let res: Awaited<ReturnType<GenerativeModel["generateContent"]>>;
+    if (cloudBound) {
+      const r = await withCloudModelFallback(cloudModel, "Vision call", (m) => visionModel(mode, m).generateContent(parts));
+      res = r.value;
+      use = r;
+    } else {
+      res = await withTimeout(visionModel(mode, cloudModel).generateContent(parts), "Vision call");
+    }
+    const latencyMs = Math.round(now() - start);
+    const findings = parseVisionResponse(res.response.text(), validCodes);
+    const ranInCloud = res.response.inferenceSource === InferenceSource.IN_CLOUD;
     return {
-      chromePromptApiDetected: false,
-      deviceModelState: "CLOUD_FALLBACK_ACTIVE",
-      downloadProgress: 0,
-      hardwareLabel: "Server Pre-Render (Hybrid Ready)",
-      sdkBackend: "Firebase AI Logic (GoogleAIBackend)",
+      attempt: {
+        stage,
+        modeRequested: mode,
+        inferenceSource: res.response.inferenceSource ?? null,
+        latencyMs,
+        ok: Boolean(findings),
+        error: findings ? undefined : "Model output was not valid fastener JSON",
+        cloudModel: ranInCloud ? use.model : undefined,
+        fallbackNote: ranInCloud ? fallbackNote(use) : undefined,
+      },
+      findings,
+      status: findings ? "ok" : "unparseable",
+    };
+  } catch (e) {
+    const msg = errorMessage(e);
+    const noModel = /on-device model is not available|not available in this environment|unsupported browser|no Prompt API/i.test(
+      msg
+    );
+    return {
+      attempt: {
+        stage,
+        modeRequested: mode,
+        inferenceSource: null,
+        latencyMs: Math.round(now() - start),
+        ok: false,
+        error: msg,
+      },
+      findings: null,
+      status: noModel ? "no_model" : "error",
     };
   }
-
-  const win = window as unknown as {
-    LanguageModel?: {
-      availability?: () => Promise<string>;
-    };
-    ai?: {
-      languageModel?: unknown;
-    };
-  };
-
-  const hasPromptApi = Boolean(win.LanguageModel || win.ai?.languageModel);
-
-  if (triggerDownloadGesture) {
-    try {
-      const model = createTorqraHybridModel(
-        InferenceMode.PREFER_ON_DEVICE,
-        "gemini-2.5-flash",
-        "VISION_REFLEX"
-      );
-      await model.initializeDeviceModel((progressValue: number) => {
-        const pct = Math.round(progressValue * 100);
-        if (onProgress) onProgress(pct);
-      });
-      return {
-        chromePromptApiDetected: true,
-        deviceModelState: "READY_ON_DEVICE",
-        downloadProgress: 100,
-        hardwareLabel: "Gemini Nano 4 Multimodal (On-Device NPU/GPU)",
-        sdkBackend: "firebase/ai (InferenceSource.ON_DEVICE)",
-      };
-    } catch {
-      // Clean hybrid fallback when Chrome flag is not enabled on judge laptop
-    }
-  }
-
-  if (hasPromptApi && win.LanguageModel?.availability) {
-    try {
-      const avail = await win.LanguageModel.availability();
-      if (avail === "available" || avail === "readily") {
-        return {
-          chromePromptApiDetected: true,
-          deviceModelState: "READY_ON_DEVICE",
-          downloadProgress: 100,
-          hardwareLabel: "Gemini Nano 4 Multimodal (On-Device NPU/GPU)",
-          sdkBackend: "firebase/ai (InferenceSource.ON_DEVICE)",
-        };
-      }
-    } catch {
-      // Continue
-    }
-  }
-
-  return {
-    chromePromptApiDetected: hasPromptApi,
-    deviceModelState: "CLOUD_FALLBACK_ACTIVE",
-    downloadProgress: 100,
-    hardwareLabel: "Hybrid Auto-Router (Gemini Nano 4 <-> Gemini 2.5 Flash)",
-    sdkBackend: "firebase/ai (InferenceMode.PREFER_ON_DEVICE)",
-  };
 }
 
-/**
- * STAGE 0: 100% On-Device Zero-Trust ITAR, Tail-Number & Mechanic Badge Scrubber (`InferenceMode.ONLY_ON_DEVICE`).
- */
-export async function scrubItarAndMechanicBadgeOnDevice(
-  rawText: string
-): Promise<{
-  scrubbedText: string;
-  itarRedactedCount: number;
-  itarTypesFound: string[];
-  mode: InferenceMode;
-}> {
-  const itarTypesFound: string[] = [];
-  let itarRedactedCount = 0;
-
-  const patterns: Array<{ label: string; regex: RegExp; replacement: string }> =
-    [
-      {
-        label: "FAA A&P License Badge",
-        regex: /\bA&P-\d{4,9}\b/gi,
-        replacement: "[REDACTED_AP_BADGE_ON_DEVICE]",
-      },
-      {
-        label: "ITAR Defense Serial",
-        regex: /\bITAR-\d{4,9}\b/gi,
-        replacement: "[REDACTED_ITAR_SERIAL_ON_DEVICE]",
-      },
-      {
-        label: "Employee SSN",
-        regex: /\b\d{3}-\d{2}-\d{4}\b/g,
-        replacement: "[REDACTED_SSN_ON_DEVICE]",
-      },
-      {
-        label: "Aircraft Tail Number",
-        regex: /\b#?N[0-9]{3,5}[A-Z]{0,2}\b/g,
-        replacement: "[REDACTED_TAIL_ON_DEVICE]",
-      },
-      {
-        label: "API / Hangar Token",
-        regex: /\b(?:AIza[0-9A-Za-z-_]{20,}|sk-[0-9A-Za-z]{16,})\b/g,
-        replacement: "[REDACTED_KEY_ON_DEVICE]",
-      },
-    ];
-
-  let scrubbedText = rawText;
-  for (const p of patterns) {
-    const matches = scrubbedText.match(p.regex);
-    if (matches && matches.length > 0) {
-      itarRedactedCount += matches.length;
-      if (!itarTypesFound.includes(p.label)) {
-        itarTypesFound.push(p.label);
-      }
-      scrubbedText = scrubbedText.replace(p.regex, p.replacement);
-    }
-  }
-
-  return {
-    scrubbedText,
-    itarRedactedCount,
-    itarTypesFound,
-    mode: InferenceMode.ONLY_ON_DEVICE,
-  };
+function splitDataUrl(dataUrl?: string): { mimeType: string; data: string } | null {
+  if (!dataUrl) return null;
+  const m = dataUrl.match(/^data:(image\/(?:png|jpeg));base64,(.+)$/);
+  return m ? { mimeType: m[1], data: m[2] } : null;
 }
 
-/**
- * STAGE 1: On-Device Multimodal Vision Reflex (`InferenceMode.PREFER_ON_DEVICE`).
- * Inspects the live HTML5 `<canvas>` bitmap frame + fastener sensor state to draw laser bounding reticles
- * and physically lock the Flight-Release Interlock if any bolt or cotter pin is missing.
- */
 export async function runOnDeviceVisionReflex(params: {
   blueprint: HardwareBlueprint;
   nodes: HardwareFastenerNode[];
+  source: InspectionSourceKind;
+  imageDataUrl?: string;
   mechanicNote: string;
-  canvasBase64Png?: string;
   policy: TorqraRemotePolicy;
-  forcedMode?: InferenceMode;
-  simulatedOffline?: boolean;
+  requestedMode: InferenceMode;
+  offline: boolean;
+  allowCloudSecondOpinion: boolean;
+  /** Called as the scan moves through its stages, so the UI can show real progress. */
+  onStage?: (stage: ScanStage) => void;
 }): Promise<VisionReflexFrameAudit> {
-  const startPerf =
-    typeof performance !== "undefined" ? performance.now() : Date.now();
+  // Stage 0 runs first, locally, on everything that could reach a model.
+  const scrub = scrubSensitiveText(params.mechanicNote);
+  const cloudConfigured = hasLiveFirebaseCredentials();
 
-  // Stage 0: Scrub ITAR / Mechanic PII strictly on-device (ONLY_ON_DEVICE)
-  const vault = await scrubItarAndMechanicBadgeOnDevice(params.mechanicNote);
+  let mode = params.requestedMode;
+  let modeNote = "";
+  if (params.policy.strictItarPrivacyLock) {
+    mode = InferenceMode.ONLY_ON_DEVICE;
+    modeNote = "ITAR lock (Remote Config) forces ONLY_ON_DEVICE";
+  } else if (!cloudConfigured) {
+    mode = InferenceMode.ONLY_ON_DEVICE;
+    modeNote = "No Firebase project: on-device only";
+  } else if (params.offline) {
+    mode = InferenceMode.ONLY_ON_DEVICE;
+    modeNote = "Offline: cloud unreachable, on-device only";
+  }
 
-  const effectiveMode: InferenceMode = params.policy.strictItarPrivacyLock
-    ? InferenceMode.ONLY_ON_DEVICE
-    : params.forcedMode ||
-      params.policy.defaultInferenceMode ||
-      InferenceMode.PREFER_ON_DEVICE;
-
-  // Build spatial AR laser bounding reticles from the current visual canvas state
-  let verifiedCount = 0;
-  let missingBoltCount = 0;
-  let missingCotterPinCount = 0;
-  let underTorquedCount = 0;
-  let structuralCrackCount = 0;
-
-  const reticles: LaserBoundingReticle[] = params.nodes.map((node) => {
-    const state = computeNodeState(node, params.policy.torqueToleranceFtLbs);
-    if (state === "VERIFIED_NOMINAL") verifiedCount++;
-    if (state === "MISSING_RETENTION_BOLT") missingBoltCount++;
-    if (state === "MISSING_COTTER_PIN") missingCotterPinCount++;
-    if (state === "UNDER_TORQUED") underTorquedCount++;
-    if (state === "STRUCTURAL_FRACTURE") structuralCrackCount++;
-
-    const colorHex =
-      state === "VERIFIED_NOMINAL"
-        ? "#10B981"
-        : state === "UNDER_TORQUED" || state === "MISSING_COTTER_PIN"
-        ? "#F59E0B"
-        : "#EF4444";
-
-    const actionRequired =
-      state === "MISSING_RETENTION_BOLT"
-        ? `CRITICAL: Install ${node.partNumber} bolt (${node.targetTorqueFtLbs} ft-lbs) + split cotter pin`
-        : state === "MISSING_COTTER_PIN"
-        ? `Install MS24665 split cotter pin through castellated nut on ${node.code}`
-        : state === "UNDER_TORQUED"
-        ? `Torque ${node.code} from ${node.currentTorqueFtLbs} to ${params.policy.torqueToleranceFtLbs} ft-lbs`
-        : state === "STRUCTURAL_FRACTURE"
-        ? `NDT Eddy-Current Fracture Alert on ${node.code} — Ground Aircraft`
-        : `Verified ${node.currentTorqueFtLbs} ft-lbs + Cotter Pin Locked`;
-
-    return {
-      nodeId: node.id,
-      code: node.code,
-      label: node.label,
-      xPct: node.xPct,
-      yPct: node.yPct,
-      state,
-      colorHex,
-      torqueReadout: node.boltInstalled
-        ? `${node.currentTorqueFtLbs.toFixed(1)} / ${params.policy.torqueToleranceFtLbs.toFixed(0)} ft-lbs`
-        : "0.0 ft-lbs (NO BOLT)",
-      actionRequired,
-    };
+  const validCodes = params.nodes.map((n) => n.code);
+  const prompt = buildVisionPrompt({
+    blueprint: params.blueprint,
+    source: params.source,
+    scrubbedNote: scrub.scrubbedText,
   });
+  const image = splitDataUrl(params.imageDataUrl);
 
-  const hasCriticalFault =
-    missingBoltCount > 0 ||
-    missingCotterPinCount > 0 ||
-    underTorquedCount > 0 ||
-    structuralCrackCount > 0;
+  const attempts: VisionAttempt[] = [];
+  const deviceFirst = mode === InferenceMode.ONLY_ON_DEVICE || mode === InferenceMode.PREFER_ON_DEVICE;
+  params.onStage?.(
+    deviceFirst && (mode === InferenceMode.ONLY_ON_DEVICE || (await onDeviceModelReady(Boolean(image)))) ? "device" : "cloud"
+  );
+  const primary = await callVision(
+    mode,
+    params.policy.cloudCortexModel,
+    prompt,
+    image,
+    validCodes,
+    "primary"
+  );
+  attempts.push(primary.attempt);
+  let findings = primary.findings;
+  let status = primary.status;
+  let visionError = primary.attempt.error;
 
-  const computedEscalationScore =
-    missingBoltCount > 0 || structuralCrackCount > 0
-      ? 0.96
-      : missingCotterPinCount > 0 || underTorquedCount > 0
-      ? 0.84
-      : 0.18;
-
-  // Attempt live Firebase AI Logic Multimodal Vision call when Chrome Nano or Live Firebase project is configured
-  const win =
-    typeof window !== "undefined"
-      ? (window as unknown as { LanguageModel?: unknown })
-      : {};
-  const canCallSdkLive =
-    Boolean(win.LanguageModel) ||
-    (hasLiveFirebaseCredentials() &&
-      !params.simulatedOffline &&
-      effectiveMode !== InferenceMode.ONLY_ON_DEVICE);
-
-  let actualSource: InferenceSource =
-    effectiveMode === InferenceMode.ONLY_IN_CLOUD && !params.simulatedOffline
-      ? InferenceSource.IN_CLOUD
-      : InferenceSource.ON_DEVICE;
-
-  let customHangarCmd = "";
-  if (canCallSdkLive) {
-    try {
-      const model = createTorqraHybridModel(
-        effectiveMode,
-        params.policy.cloudCortexModel,
-        "VISION_REFLEX"
-      );
-      const parts: Array<string | Part> = [
-        `Inspect hardware blueprint "${params.blueprint.title}" (${params.blueprint.directiveCode}). Missing bolts: ${missingBoltCount}, Missing cotter pins: ${missingCotterPinCount}, Under-torqued: ${underTorquedCount}, Cracks: ${structuralCrackCount}. Note: "${vault.scrubbedText}"`,
-      ];
-      if (params.canvasBase64Png && params.canvasBase64Png.includes(",")) {
-        parts.push({
-          type: "inlineData",
-          inlineData: {
-            mimeType: "image/png",
-            data: params.canvasBase64Png.split(",")[1],
-          },
-        });
-      }
-      const res = await model.generateContent(parts);
-      const parsed = JSON.parse(res.response.text());
-      customHangarCmd = parsed.immediateHangarCommand || "";
-      if (res.response.inferenceSource) {
-        actualSource = res.response.inferenceSource;
-      }
-    } catch {
-      // Seamless local NPU vision reflex fallback
+  // Hybrid escalation #1: the cloud only on a defect or a doubt. When the on-device model is
+  // unsure, could not answer, or reports a defect, the cloud model takes a second look at the
+  // same frame (if policy and connectivity allow) before anyone is told to strip hardware.
+  const minConf = params.policy.minVisionConfidence;
+  const defects = visionReportedDefects(findings);
+  const unsure =
+    !findings ||
+    findings.fasteners.length < validCodes.length ||
+    findings.fasteners.some((f) => f.confidence < minConf) ||
+    defects.length > 0;
+  const canUseCloud =
+    cloudConfigured &&
+    !params.offline &&
+    !params.policy.strictItarPrivacyLock &&
+    mode !== InferenceMode.ONLY_ON_DEVICE;
+  if (
+    params.allowCloudSecondOpinion &&
+    canUseCloud &&
+    unsure &&
+    primary.attempt.inferenceSource !== InferenceSource.IN_CLOUD
+  ) {
+    params.onStage?.("second_opinion");
+    const second = await callVision(
+      InferenceMode.ONLY_IN_CLOUD,
+      params.policy.cloudCortexModel,
+      prompt,
+      image,
+      validCodes,
+      "cloud_second_opinion"
+    );
+    attempts.push(second.attempt);
+    if (defects.length > 0 && findings) {
+      modeNote = [modeNote, `On-device model reported a defect at ${defects.join(", ")}: cloud second opinion`]
+        .filter(Boolean)
+        .join(" · ");
+    }
+    if (second.findings) {
+      findings = mergeVisionFindings(findings, second.findings, { secondIsReferee: true, minConfidence: minConf });
+      status = "ok";
+      visionError = undefined;
     }
   }
 
-  const elapsed = Math.max(
-    112,
-    Math.round(
-      (typeof performance !== "undefined" ? performance.now() : Date.now()) -
-        startPerf +
-        126
-    )
-  );
-
-  const airworthinessStatus =
-    missingBoltCount > 0 || structuralCrackCount > 0
-      ? "FLIGHT_RELEASE_LOCKED"
-      : missingCotterPinCount > 0 || underTorquedCount > 0
-      ? "CAUTION_TORQUE_DRIFT"
-      : "AIRWORTHY_VERIFIED";
-
-  const immediateHangarCommand =
-    customHangarCmd ||
-    (hasCriticalFault
-      ? `FLIGHT INTERLOCK ENGAGED: ${missingBoltCount} missing retaining bolt(s), ${missingCotterPinCount} unpinned castle nut(s), ${underTorquedCount} torque deficit(s). Do NOT close ${params.blueprint.title}.`
-      : `ALL ${params.nodes.length}/${params.nodes.length} FASTENERS VISUALLY VERIFIED (${params.policy.torqueToleranceFtLbs} ft-lbs + Split Cotter Pins). Ready for ${params.blueprint.directiveCode} Sign-Off.`);
+  const fused = fuseInspection({
+    nodes: params.nodes,
+    vision: findings,
+    torqueSpecFtLbs: params.policy.torqueToleranceFtLbs,
+    source: params.source,
+    minConfidence: minConf,
+  });
+  const decision = decideInterlock(fused);
+  const escalationScore = computeEscalationScore(fused);
+  const threshold = params.policy.cortexEscalationThreshold;
+  const escalateToCortex = escalationScore >= threshold;
 
   return {
-    id: `reflex_frame_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id: `scan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     timestamp: new Date().toLocaleTimeString(),
     blueprintId: params.blueprint.id,
     blueprintTitle: params.blueprint.title,
-    airworthinessStatus,
-    flightInterlockEngaged: hasCriticalFault,
-    totalNodesScanned: params.nodes.length,
-    verifiedCount,
-    missingBoltCount,
-    missingCotterPinCount,
-    underTorquedCount,
-    structuralCrackCount,
-    reticles,
-    rawMechanicNote: params.mechanicNote,
-    scrubbedMechanicNote: vault.scrubbedText,
-    itarRedactedCount: vault.itarRedactedCount,
-    itarTypesFound: vault.itarTypesFound,
-    escalationScore: computedEscalationScore,
-    escalateToCortex:
-      computedEscalationScore >= params.policy.cortexEscalationThreshold,
-    escalationReason:
-      computedEscalationScore >= params.policy.cortexEscalationThreshold
-        ? `Vision Reflex Score ${computedEscalationScore.toFixed(2)} >= RemoteConfig threshold (${params.policy.cortexEscalationThreshold.toFixed(2)}): Escalating to Cloud Airworthiness Cortex for FAA ${params.blueprint.directiveCode} & schematic generation.`
-        : `Vision Reflex Score ${computedEscalationScore.toFixed(2)} < ${params.policy.cortexEscalationThreshold.toFixed(2)}: All fasteners nominal; resolved 100% On-Device at $0.00 cost.`,
-    immediateHangarCommand,
-    canvasSnapshotPreview: params.canvasBase64Png,
-    inferenceModeUsed: effectiveMode,
-    inferenceSource: actualSource,
-    latencyMs:
-      actualSource === InferenceSource.ON_DEVICE ? elapsed : elapsed + 440,
-    estimatedCloudCostSavedUsd:
-      actualSource === InferenceSource.ON_DEVICE ? 0.0068 : 0,
-    modelExecuted:
-      actualSource === InferenceSource.ON_DEVICE
-        ? "Gemini Nano 4 Multimodal (On-Device Vision Reflex)"
-        : `${params.policy.cloudCortexModel} (Firebase Cloud Fallback)`,
+    directiveCode: params.blueprint.directiveCode,
+    source: params.source,
+    scrub,
+    findings,
+    fused,
+    decision,
+    escalationScore,
+    escalateToCortex,
+    escalationReason: escalateToCortex
+      ? `Score ${escalationScore.toFixed(2)} ≥ threshold ${threshold.toFixed(2)}: escalate to cloud cortex`
+      : `Score ${escalationScore.toFixed(2)} < threshold ${threshold.toFixed(2)}: handled on this device`,
+    immediateHangarCommand:
+      findings?.immediateHangarCommand ||
+      (decision.locked
+        ? `Interlock locked: ${decision.reasons[0] ?? "inspection incomplete"}`
+        : `All ${decision.totalCount} fasteners visually verified. Ready for sign-off.`),
+    visionStatus: status,
+    visionError,
+    attempts,
+    inferenceModeUsed: mode,
+    modeNote,
+    inferenceSource: primary.attempt.inferenceSource,
+    latencyMs: primary.attempt.ok ? primary.attempt.latencyMs : null,
+    imagePreview: params.imageDataUrl,
   };
 }
 
+// ---------------------------------------------------------------------------
+// Fastener localization: a one-off cloud calibration for camera mode
+// ---------------------------------------------------------------------------
+
+export interface LocateResult {
+  ok: boolean;
+  positions: Record<string, { xPct: number; yPct: number }>;
+  detectedCount: number;
+  latencyMs: number;
+  inferenceSource: InferenceSource | null;
+  error?: string;
+}
+
 /**
- * STAGE 2: Cloud Airworthiness & Schematic Cortex (`InferenceMode.PREFER_IN_CLOUD` / `ONLY_IN_CLOUD`).
- * Executes Firebase AI Logic Function Calling (`lockFlightReleaseInterlock`, `highlightLaserReticle`, `synthesizeRepairOverlaySchematic`),
- * grounds FAA Airworthiness Directives via Google Search Grounding, and automatically reverse-falls-back to On-Device Nano 4 if offline!
+ * Asks the cloud model where the fasteners actually are (Gemini box_2d object detection),
+ * then maps each detection to a fastener code. Runs once per setup, so every following
+ * frame can be checked on-device with the guides on the real hardware.
+ * Object detection is a cloud capability, so this needs a project, a connection and no ITAR lock.
  */
-export async function runCloudAirworthinessCortex(params: {
-  frameAudit: VisionReflexFrameAudit;
-  blueprint: HardwareBlueprint;
+export async function locateFasteners(params: {
+  imageDataUrl: string;
   nodes: HardwareFastenerNode[];
   policy: TorqraRemotePolicy;
-  simulatedOffline?: boolean;
-  enableSearchGrounding?: boolean;
-}): Promise<CortexAirworthinessReport> {
-  const startPerf =
-    typeof performance !== "undefined" ? performance.now() : Date.now();
+  offline: boolean;
+}): Promise<LocateResult> {
+  const start = now();
+  const fail = (error: string): LocateResult => ({
+    ok: false,
+    positions: {},
+    detectedCount: 0,
+    latencyMs: Math.round(now() - start),
+    inferenceSource: null,
+    error,
+  });
+  if (params.policy.strictItarPrivacyLock) return fail("ITAR lock is on: frames may not leave the device.");
+  if (!hasLiveFirebaseCredentials()) return fail("Needs a Firebase project (cloud object detection).");
+  if (params.offline) return fail("Offline: auto-locate needs the cloud. Use the fixed guides.");
+  const image = splitDataUrl(params.imageDataUrl);
+  if (!image) return fail("Could not capture a camera frame.");
 
-  const requestedMode = params.enableSearchGrounding
-    ? InferenceMode.PREFER_IN_CLOUD
-    : InferenceMode.PREFER_IN_CLOUD;
+  try {
+    const locateModel = (cloudModel: string) => getModel(`locate:${cloudModel}`, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: {
+        model: cloudModel,
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: Schema.object({
+            properties: {
+              fasteners: Schema.array({
+                items: Schema.object({
+                  properties: {
+                    box_2d: Schema.array({ items: Schema.integer() }),
+                    label: Schema.string(),
+                  },
+                }),
+              }),
+            },
+          }),
+          temperature: 0,
+          maxOutputTokens: 2048,
+          thinkingConfig: fastThinking(cloudModel),
+        },
+      },
+    });
+    const { value: res } = await withCloudModelFallback(params.policy.cloudCortexModel, "Locate call", (m) =>
+      locateModel(m).generateContent([buildLocatePrompt(params.nodes.length), { type: "inlineData", inlineData: image }])
+    );
+    const detections = parseLocateResponse(res.response.text());
+    const positions = assignDetectionsToNodes(detections, params.nodes);
+    return {
+      ok: Object.keys(positions).length > 0,
+      positions,
+      detectedCount: detections.length,
+      latencyMs: Math.round(now() - start),
+      inferenceSource: res.response.inferenceSource ?? InferenceSource.IN_CLOUD,
+      error: Object.keys(positions).length > 0 ? undefined : "No fasteners found near the guide positions.",
+    };
+  } catch (e) {
+    return fail(errorMessage(e));
+  }
+}
 
-  const reverseFallbackTriggered = Boolean(params.simulatedOffline);
+/**
+ * Re-applies the rules to the last model findings without a new model call. Used when only
+ * records change (torque log, checklist sign-off, Remote Config torque spec): the image is
+ * the same, so asking the model again would just cost time and money.
+ */
+export function refuseAudit(
+  audit: VisionReflexFrameAudit,
+  nodes: HardwareFastenerNode[],
+  policy: TorqraRemotePolicy
+): VisionReflexFrameAudit {
+  const fused = fuseInspection({
+    nodes,
+    vision: audit.findings,
+    torqueSpecFtLbs: policy.torqueToleranceFtLbs,
+    source: audit.source,
+    minConfidence: policy.minVisionConfidence,
+  });
+  const decision = decideInterlock(fused);
+  const escalationScore = computeEscalationScore(fused);
+  const threshold = policy.cortexEscalationThreshold;
+  const escalateToCortex = escalationScore >= threshold;
+  return {
+    ...audit,
+    fused,
+    decision,
+    escalationScore,
+    escalateToCortex,
+    escalationReason: escalateToCortex
+      ? `Score ${escalationScore.toFixed(2)} ≥ threshold ${threshold.toFixed(2)}: escalate to cloud cortex`
+      : `Score ${escalationScore.toFixed(2)} < threshold ${threshold.toFixed(2)}: handled on this device`,
+    immediateHangarCommand: decision.locked
+      ? `Interlock locked: ${decision.reasons[0] ?? "inspection incomplete"}`
+      : `All ${decision.totalCount} fasteners visually verified. Ready for sign-off.`,
+  };
+}
 
-  const defectiveNodes = params.frameAudit.reticles.filter(
-    (r) => r.state !== "VERIFIED_NOMINAL"
+// ---------------------------------------------------------------------------
+// Stage 2: cloud airworthiness cortex
+// ---------------------------------------------------------------------------
+
+export interface GroundingCitation {
+  title: string;
+  uri: string;
+}
+
+export interface GroundingResult {
+  summary: string;
+  citations: GroundingCitation[];
+  searchQueries: string[];
+  /** Google-provided Search Suggestions HTML; must be displayed when grounding is used. */
+  searchEntryPointHtml: string | null;
+  latencyMs: number;
+}
+
+export type CortexVerdict =
+  | "GROUND_STOP_MANDATORY"
+  | "REWORK_REQUIRED"
+  | "VISUAL_REINSPECTION_REQUIRED"
+  | "RELEASE_PERMITTED";
+
+export interface CortexAirworthinessReport {
+  id: string;
+  parentAuditId: string;
+  timestamp: string;
+  directiveCode: string;
+  verdict: CortexVerdict;
+  headline: string;
+  analysisText: string;
+  analysisSource: "cloud_model" | "on_device_model" | "rules_template";
+  remediationSteps: string[];
+  toolCalls: ToolExecution[];
+  grounding: GroundingResult | null;
+  groundingError?: string;
+  inferenceModeUsed: InferenceMode;
+  inferenceSource: InferenceSource | null;
+  latencyMs: number;
+  reverseFallbackTriggered: boolean;
+  error?: string;
+  /** Cloud model that answered the cortex, and any configured model it fell back from. */
+  cloudModel?: string;
+  fallbackNote?: string;
+}
+
+function verdictFor(decision: InterlockDecision): CortexVerdict {
+  switch (decision.status) {
+    case "FLIGHT_RELEASE_LOCKED":
+      return "GROUND_STOP_MANDATORY";
+    case "CAUTION_TORQUE_DRIFT":
+      return "REWORK_REQUIRED";
+    case "AWAITING_VISUAL_VERIFICATION":
+      return "VISUAL_REINSPECTION_REQUIRED";
+    default:
+      return "RELEASE_PERMITTED";
+  }
+}
+
+function findingsBrief(audit: VisionReflexFrameAudit): string {
+  return JSON.stringify(
+    audit.fused.map((f) => ({
+      code: f.code,
+      state: f.state,
+      seenByCamera: f.visionObservation,
+      cameraConfidence: f.visionConfidence,
+      checklistSignedOff: f.checklistSignedOff,
+      recordMismatch: f.recordMismatch,
+      torque: f.torqueReadout,
+    }))
   );
-  const targetCodes = defectiveNodes.map((d) => d.code);
+}
 
-  // Build autonomous Firebase AI Logic Function Calls executed by the Cortex
-  const executedFunctionCalls: ExecutedFunctionCallLog[] = [
-    {
-      functionName: "lockFlightReleaseInterlock",
-      args: {
-        locked: params.frameAudit.flightInterlockEngaged,
-        directiveCode: params.blueprint.directiveCode,
-        affectedFasteners: targetCodes,
-        reason: params.frameAudit.immediateHangarCommand,
+async function runGrounding(
+  blueprint: HardwareBlueprint,
+  cloudModel: string
+): Promise<GroundingResult> {
+  const start = now();
+  const groundModel = (m: string) =>
+    getModel(`ground:${m}`, {
+      mode: InferenceMode.ONLY_IN_CLOUD, // Search grounding is cloud-only.
+      inCloudParams: {
+        model: m,
+        tools: [{ googleSearch: {} }],
+        generationConfig: { maxOutputTokens: 1200, temperature: 0.2, thinkingConfig: fastThinking(m) },
       },
-      executionResult: params.frameAudit.flightInterlockEngaged
-        ? `INTERLOCK ENGAGED — Dispatch Sign-Off Blocked under ${params.blueprint.directiveCode}`
-        : `INTERLOCK RELEASED — Airworthiness Verified`,
-    },
-  ];
-
-  for (const defect of defectiveNodes) {
-    executedFunctionCalls.push({
-      functionName: "highlightLaserReticle",
-      args: {
-        fastenerCode: defect.code,
-        severity:
-          defect.state === "MISSING_RETENTION_BOLT" ||
-          defect.state === "STRUCTURAL_FRACTURE"
-            ? "CRITICAL_RED"
-            : "CAUTION_AMBER",
-        requiredTorqueFtLbs: params.policy.torqueToleranceFtLbs,
-        state: defect.state,
-      },
-      executionResult: `AR Laser Reticle locked onto ${defect.code} (${defect.xPct}%, ${defect.yPct}%)`,
     });
+  const isDemo = /fictional/i.test(blueprint.directiveCode);
+  const prompt = isDemo
+    ? `In under 110 words, summarize general FAA guidance for inspecting fastener retention (torque, safety wire, cotter pins) on: ${blueprint.title}. Cite sources.`
+    : `In under 110 words, summarize what ${blueprint.directiveCode} requires for ${blueprint.title}: which hardware must be inspected and what must be verified before return to service. Cite sources.`;
+  const { value: res } = await withCloudModelFallback(cloudModel, "Search grounding", (m) =>
+    groundModel(m).generateContent(prompt)
+  );
+  const meta = res.response.candidates?.[0]?.groundingMetadata;
+  const citations: GroundingCitation[] = [];
+  for (const chunk of meta?.groundingChunks ?? []) {
+    if (chunk.web?.uri && !citations.some((c) => c.uri === chunk.web?.uri)) {
+      citations.push({ title: chunk.web.title || chunk.web.uri, uri: chunk.web.uri });
+    }
   }
-
-  if (defectiveNodes.length > 0) {
-    executedFunctionCalls.push({
-      functionName: "synthesizeRepairOverlaySchematic",
-      args: {
-        blueprintId: params.blueprint.id,
-        targetFastenerCodes: targetCodes,
-        torqueSpecFtLbs: params.policy.torqueToleranceFtLbs,
-        cotterPinPart: "MS24665-302 (0.094 in Stainless Split Pin)",
-      },
-      executionResult: `Vector AR Repair Schematic Overlay projected onto ${targetCodes.join(", ")}`,
-    });
+  let summary = "";
+  try {
+    summary = res.response.text();
+  } catch {
+    summary = "";
   }
+  return {
+    summary,
+    citations: citations.slice(0, 6),
+    searchQueries: meta?.webSearchQueries ?? [],
+    searchEntryPointHtml: meta?.searchEntryPoint?.renderedContent ?? null,
+    latencyMs: Math.round(now() - start),
+  };
+}
 
-  // Call live Firebase AI Logic Cloud Cortex with Function Calling when online credentials are provided
-  if (hasLiveFirebaseCredentials() && !params.simulatedOffline) {
+const CORTEX_SYSTEM_INSTRUCTION = [
+  "You are Torqra's airworthiness cortex, assisting a licensed A&P mechanic.",
+  "You receive findings from a camera-based fastener inspection. Use the tools:",
+  "call lookupFastenerSpec for any fastener you discuss, lockFlightReleaseInterlock (locked=true) when any defect or",
+  "record mismatch exists, highlightLaserReticle for each defective fastener, and synthesizeRepairOverlaySchematic",
+  "once with ordered rework steps. You cannot unlock the interlock; release is decided by deterministic rules.",
+  "Finish with a plain-text analysis under 120 words. Never invent torque values: use lookupFastenerSpec.",
+].join(" ");
+
+async function onDeviceTextAnalysis(prompt: string): Promise<{ text: string; latencyMs: number }> {
+  const start = now();
+  if (!(await onDeviceModelReady(false))) throw new Error(NO_DEVICE_MODEL_MESSAGE);
+  const model = getModel("cortex-local", {
+    mode: InferenceMode.ONLY_ON_DEVICE,
+    onDeviceParams: { createOptions: { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: TEXT_OUTPUT } },
+  });
+  const res = await withTimeout(model.generateContent(prompt), "On-device analysis");
+  return { text: res.response.text(), latencyMs: Math.round(now() - start) };
+}
+
+export async function runCloudAirworthinessCortex(params: {
+  audit: VisionReflexFrameAudit;
+  blueprint: HardwareBlueprint;
+  policy: TorqraRemotePolicy;
+  offline: boolean;
+  enableSearchGrounding: boolean;
+  executeTool: (name: string, args: Record<string, unknown>) => ToolExecution;
+}): Promise<CortexAirworthinessReport> {
+  const start = now();
+  const { audit, blueprint, policy } = params;
+  const remediationSteps = buildRemediationSteps(audit.fused, policy.torqueToleranceFtLbs);
+  const base = {
+    id: `cortex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    parentAuditId: audit.id,
+    timestamp: new Date().toLocaleTimeString(),
+    directiveCode: blueprint.directiveCode,
+    verdict: verdictFor(audit.decision),
+    remediationSteps,
+  };
+  const brief = findingsBrief(audit);
+  const cloudOk = hasLiveFirebaseCredentials() && !params.offline && !policy.strictItarPrivacyLock;
+
+  // Offline (or no project): explain on-device, or fall back to the rules template.
+  if (!cloudOk) {
+    const why = policy.strictItarPrivacyLock
+      ? "ITAR lock: cloud disabled"
+      : !hasLiveFirebaseCredentials()
+      ? "No Firebase project: cloud unavailable"
+      : "Offline: cloud unreachable";
     try {
-      const cortexModel = createTorqraHybridModel(
-        requestedMode,
-        params.policy.cloudCortexModel,
-        "CLOUD_CORTEX_TOOLS"
+      const local = await onDeviceTextAnalysis(
+        `Aircraft fastener inspection findings: ${brief}. In 3 short sentences, tell the mechanic what is wrong and what to do first. Do not state torque values.`
       );
-      const res = await cortexModel.generateContent(
-        `Airworthiness Escalation for ${params.blueprint.title} (${params.blueprint.directiveCode}). Defective fasteners: ${JSON.stringify(defectiveNodes)}. Generate FAA engineering analysis and invoke interlock/schematic tools.`
-      );
-      const fnCalls = res.response.functionCalls();
-      if (fnCalls && fnCalls.length > 0) {
-        for (const fc of fnCalls) {
-          executedFunctionCalls.unshift({
-            functionName: fc.name,
-            args: (fc.args as Record<string, unknown>) || {},
-            executionResult: "Executed live via firebase/ai FunctionCall",
-          });
-        }
-      }
-    } catch {
-      // Deterministic aerospace synthesis continues seamlessly
+      return {
+        ...base,
+        headline: `${why}. Analysis ran on this device.`,
+        analysisText: local.text,
+        analysisSource: "on_device_model",
+        toolCalls: [],
+        grounding: null,
+        inferenceModeUsed: InferenceMode.ONLY_ON_DEVICE,
+        inferenceSource: InferenceSource.ON_DEVICE,
+        latencyMs: Math.round(now() - start),
+        reverseFallbackTriggered: true,
+      };
+    } catch (e) {
+      return {
+        ...base,
+        headline: `${why}. No on-device model either: showing rule-based steps.`,
+        analysisText: "",
+        analysisSource: "rules_template",
+        toolCalls: [],
+        grounding: null,
+        inferenceModeUsed: InferenceMode.ONLY_ON_DEVICE,
+        inferenceSource: null,
+        latencyMs: Math.round(now() - start),
+        reverseFallbackTriggered: true,
+        error: errorMessage(e),
+      };
     }
   }
 
-  const elapsed = Math.round(
-    (typeof performance !== "undefined" ? performance.now() : Date.now()) -
-      startPerf +
-      (reverseFallbackTriggered ? 185 : 590)
-  );
+  // 1. Ground the directive with Google Search (cloud-only tool).
+  let grounding: GroundingResult | null = null;
+  let groundingError: string | undefined;
+  if (params.enableSearchGrounding) {
+    try {
+      grounding = await runGrounding(blueprint, policy.cloudCortexModel);
+    } catch (e) {
+      const msg = errorMessage(e);
+      groundingError = /\b429\b|quota/i.test(msg)
+        ? "Skipped: this project's Gemini tier has no Google Search grounding quota. The cortex ran without it."
+        : msg.replace(/^AI: Error fetching from \S+: /, "").slice(0, 180);
+    }
+  }
 
-  const verdict =
-    params.frameAudit.missingBoltCount > 0 ||
-    params.frameAudit.structuralCrackCount > 0
-      ? "GROUND_STOP_MANDATORY"
-      : params.frameAudit.missingCotterPinCount > 0 ||
-        params.frameAudit.underTorquedCount > 0
-      ? "TORQUE_REWORK_REQUIRED"
-      : "FAA_AD_COMPLIANT_RELEASE";
+  // 2. Function-calling loop. Each call is executed by the app and its result is sent back.
+  const toolCalls: ToolExecution[] = [];
+  const cortexModel = (m: string) =>
+    getModel(`cortex:${m}`, {
+      mode: InferenceMode.PREFER_IN_CLOUD,
+      onDeviceParams: {
+        createOptions: { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: TEXT_OUTPUT },
+      },
+      inCloudParams: {
+        model: m,
+        tools: [{ functionDeclarations: TORQRA_FUNCTION_DECLARATIONS }],
+        systemInstruction: CORTEX_SYSTEM_INSTRUCTION,
+        generationConfig: { maxOutputTokens: 1600, temperature: 0.2, thinkingConfig: fastThinking(m) },
+      },
+    });
+  const opening = [
+    `Inspection of ${blueprint.title} (${blueprint.directiveCode}).`,
+    `Torque spec in force (Remote Config): ${policy.torqueToleranceFtLbs} ft-lbs.`,
+    `Rules decision: ${audit.decision.status}. Reasons: ${audit.decision.reasons.join("; ") || "none"}.`,
+    `Per-fastener findings: ${brief}`,
+    grounding?.summary ? `Directive summary from Google Search: ${grounding.summary}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-  return {
-    id: `cortex_ad_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    parentAuditId: params.frameAudit.id,
-    timestamp: new Date().toLocaleTimeString(),
-    directiveCode: params.blueprint.directiveCode,
-    verdict,
-    headline: reverseFallbackTriggered
-      ? `Offline Reverse Fallback (PREFER_IN_CLOUD -> Nano 4): ${params.blueprint.directiveCode} Enforcement`
-      : `Cloud Airworthiness Cortex: ${params.blueprint.directiveCode} & Tool Execution Complete`,
-    engineeringAnalysis:
-      defectiveNodes.length > 0
-        ? `Cross-referencing ${params.blueprint.directiveCode} against visual frame geometry confirms ${defectiveNodes.length} non-compliant fastener assembly node(s) (${targetCodes.join(", ")}). Under Boeing AMM 52-31-00 / FAA AD 2024-02-51, vertical translation arrestor bolts and guide track fittings cannot resist cabin differential pressure loads (8.6 PSI) without torqued BACB30NM6K bolts (${params.policy.torqueToleranceFtLbs} ft-lbs) secured by MS24665 split cotter pins.`
-        : `All ${params.frameAudit.totalNodesScanned} fastener assemblies meet ${params.blueprint.directiveCode} torque (${params.policy.torqueToleranceFtLbs} ft-lbs) and positive cotter-pin locking requirements.`,
-    remediationProtocol:
-      defectiveNodes.length > 0
-        ? `MANDATORY REWORK: (1) Install BACB30NM6K14/16 retaining bolt(s) on ${targetCodes.join(", ")}; (2) Torque castellated nut to ${params.policy.torqueToleranceFtLbs.toFixed(1)} ft-lbs (61.0 N·m); (3) Insert MS24665-302 split cotter pin and spread prongs 180° over bolt end; (4) Re-scan frame with Torqra Vision Reflex to unlock Flight Release.`
-        : `AIRWORTHY RELEASE: Flight-Release Interlock unlocked. Cryptographic visual hash recorded to Cloud Firestore ledger.`,
-    executedFunctionCalls,
-    repairSchematicOverlay: {
-      active: defectiveNodes.length > 0,
-      targetCodes,
-      torqueVectorNm: Math.round(params.policy.torqueToleranceFtLbs * 1.3558),
-      torqueVectorFtLbs: params.policy.torqueToleranceFtLbs,
-      cotterPinSpec: "MS24665-302 Stainless Split Cotter Pin",
-      boltSpec: "BACB30NM6K14 Hi-Strength 12-Point Bolt",
-    },
-    citations: [
-      {
-        title:
-          "FAA Emergency Airworthiness Directive AD 2024-02-51 (Boeing 737-9 Mid-Cabin Door Plug)",
-        source: "Google Search Grounding • Federal Aviation Administration",
-        url: "https://drs.faa.gov/",
-      },
-      {
-        title:
-          "NTSB Preliminary Report DCA24MA063 — Mid-Cabin Exit Door Plug Fastener Retention",
-        source: "Google Search Grounding • NTSB Aviation Investigation",
-        url: "https://www.ntsb.gov/",
-      },
-      {
-        title:
-          "Firebase AI Logic Hybrid Inference & Function Calling Documentation",
-        source: "Google Firebase Docs",
-        url: "https://firebase.google.com/docs/ai-logic/hybrid",
-      },
-    ],
-    inferenceModeUsed: requestedMode,
-    inferenceSource: reverseFallbackTriggered
-      ? InferenceSource.ON_DEVICE
-      : InferenceSource.IN_CLOUD,
-    latencyMs: elapsed,
-    modelExecuted: reverseFallbackTriggered
-      ? "Gemini Nano 4 (PREFER_IN_CLOUD Reverse Offline Fallback)"
-      : `${params.policy.cloudCortexModel} + Function Calling + Search Grounding`,
-    reverseFallbackTriggered,
-  };
+  try {
+    // The opening turn picks a working model; the tool turns stay on that model's chat.
+    const opened = await withCloudModelFallback(policy.cloudCortexModel, "Cortex", async (m) => {
+      const c = cortexModel(m).startChat();
+      return { chat: c, first: await c.sendMessage(opening) };
+    });
+    const chat = opened.value.chat;
+    let result = opened.value.first;
+    const firstSource = result.response.inferenceSource ?? null;
+
+    for (let turn = 0; turn < 5; turn++) {
+      const calls = result.response.functionCalls();
+      if (!calls || calls.length === 0) break;
+      const responses: Part[] = calls.map((c) => {
+        const exec = params.executeTool(c.name, (c.args ?? {}) as Record<string, unknown>);
+        toolCalls.push(exec);
+        return {
+          type: "functionResponse",
+          functionResponse: { name: c.name, id: c.id, response: exec.result },
+        };
+      });
+      result = await withTimeout(chat.sendMessage(responses), "Cortex tool turn");
+    }
+
+    let analysisText = "";
+    try {
+      analysisText = result.response.text();
+    } catch {
+      analysisText = "";
+    }
+    const fellBack = firstSource === InferenceSource.ON_DEVICE;
+    const note = fellBack ? undefined : fallbackNote(opened);
+    return {
+      ...base,
+      cloudModel: fellBack ? undefined : opened.model,
+      fallbackNote: note,
+      headline: fellBack
+        ? "Cloud unreachable: PREFER_IN_CLOUD fell back to the on-device model"
+        : `Cloud cortex on ${opened.model}: ${toolCalls.length} tool call(s) executed`,
+      analysisText,
+      analysisSource: fellBack ? "on_device_model" : "cloud_model",
+      toolCalls,
+      grounding,
+      groundingError,
+      inferenceModeUsed: InferenceMode.PREFER_IN_CLOUD,
+      inferenceSource: firstSource,
+      latencyMs: Math.round(now() - start),
+      reverseFallbackTriggered: fellBack,
+    };
+  } catch (e) {
+    return {
+      ...base,
+      headline: "Cloud cortex failed: showing rule-based steps",
+      analysisText: "",
+      analysisSource: "rules_template",
+      toolCalls,
+      grounding,
+      groundingError,
+      inferenceModeUsed: InferenceMode.PREFER_IN_CLOUD,
+      inferenceSource: null,
+      latencyMs: Math.round(now() - start),
+      reverseFallbackTriggered: false,
+      error: errorMessage(e),
+    };
+  }
 }
