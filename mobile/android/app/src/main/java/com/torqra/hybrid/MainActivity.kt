@@ -3,6 +3,7 @@ package com.torqra.hybrid
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -10,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,12 +26,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,7 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -112,7 +119,8 @@ class InspectionViewModel : ViewModel() {
         nodes = nodes.map { if (it.code == code) it.copy(loggedTorqueFtLbs = value) else it }
     }
 
-    fun scan(frame: Bitmap) {
+    /** [source] is "camera" or "sample_frame" (the bundled simulated panel, still read by a real model). */
+    fun scan(frame: Bitmap, source: String = "camera") {
         if (scanning) return
         scanning = true
         viewModelScope.launch {
@@ -133,7 +141,7 @@ class InspectionViewModel : ViewModel() {
                 ledgerStatus = AuditLedger.append(
                     mapOf(
                         "blueprintId" to "b737-med-door-plug",
-                        "source" to "camera",
+                        "source" to source,
                         "status" to d.status.name,
                         "locked" to d.locked,
                         "mismatchCount" to d.mismatchCount,
@@ -177,6 +185,9 @@ fun TorqraScreen(vm: InspectionViewModel = viewModel()) {
     }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    // Sample frame: a bundled render of the door-plug panel (same drawing as the web app's simulated
+    // frame) for emulators with no real camera. It goes through the same real model call.
+    var sampleFrame by remember { mutableStateOf<Bitmap?>(null) }
     val fused = vm.fused
     val decision = vm.decision
 
@@ -185,7 +196,7 @@ fun TorqraScreen(vm: InspectionViewModel = viewModel()) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Left: camera + controls
-        Column(Modifier.weight(1.2f)) {
+        Column(Modifier.weight(1.2f).verticalScroll(rememberScrollState())) {
             Text("TORQRA", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp, letterSpacing = 3.sp)
             Text("The checklist says it's done. Torqra checks.", color = SLATE, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
@@ -193,7 +204,16 @@ fun TorqraScreen(vm: InspectionViewModel = viewModel()) {
                 Modifier.fillMaxWidth().aspectRatio(2f).background(Color.Black, RoundedCornerShape(4.dp))
                     .border(1.dp, RULE, RoundedCornerShape(4.dp))
             ) {
-                if (hasCamera) {
+                val sample = sampleFrame
+                if (sample != null) {
+                    Image(sample.asImageBitmap(), "Sample frame", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                    GuideOverlay(vm.nodes, fused)
+                    Text(
+                        "SAMPLE FRAME · simulated panel, read by a real model",
+                        color = Color.White, fontSize = 10.sp, fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.align(Alignment.TopStart).background(Color(0xCC0D1013)).padding(4.dp),
+                    )
+                } else if (hasCamera) {
                     CameraPreview(Modifier.fillMaxSize()) { previewView = it }
                     GuideOverlay(vm.nodes, fused)
                 } else {
@@ -205,8 +225,11 @@ fun TorqraScreen(vm: InspectionViewModel = viewModel()) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
-                    onClick = { previewView?.bitmap?.let { vm.scan(it) } },
-                    enabled = hasCamera && !vm.scanning,
+                    onClick = {
+                        val sample = sampleFrame
+                        if (sample != null) vm.scan(sample, "sample_frame") else previewView?.bitmap?.let { vm.scan(it) }
+                    },
+                    enabled = (hasCamera || sampleFrame != null) && !vm.scanning,
                     colors = ButtonDefaults.buttonColors(containerColor = CHROMATE, contentColor = ON_CHROMATE),
                     shape = RoundedCornerShape(3.dp),
                 ) { Text(if (vm.scanning) "SCANNING…" else "SCAN FRAME", fontWeight = FontWeight.Bold, letterSpacing = 2.sp) }
@@ -215,6 +238,15 @@ fun TorqraScreen(vm: InspectionViewModel = viewModel()) {
                 Checkbox(checked = vm.secondOpinion, onCheckedChange = { vm.secondOpinion = it })
                 Text("Cloud second opinion", color = SLATE, fontSize = 12.sp)
             }
+            OutlinedButton(
+                onClick = {
+                    sampleFrame = if (sampleFrame == null) {
+                        context.assets.open("sample_frame_door_plug.png").use { BitmapFactory.decodeStream(it) }
+                    } else null
+                },
+                enabled = !vm.scanning,
+                shape = RoundedCornerShape(3.dp),
+            ) { Text(if (sampleFrame == null) "Use sample frame" else "Use live camera", fontSize = 12.sp) }
             OutlinedTextField(
                 value = vm.note,
                 onValueChange = { vm.note = it },
@@ -224,7 +256,8 @@ fun TorqraScreen(vm: InspectionViewModel = viewModel()) {
             )
             vm.attempts.forEach { a ->
                 Text(
-                    "${a.stage} · ${a.mode} · ran ${a.source ?: "no result"} · ${a.latencyMs} ms" + (a.error?.let { " · $it" } ?: ""),
+                    "${a.stage} · ${a.mode} · ran ${a.source ?: "no result"}" + (a.model?.let { " · model $it" } ?: "") +
+                        " · ${a.latencyMs} ms" + (a.error?.let { " · $it" } ?: ""),
                     color = if (a.error == null) GREEN else AMBER,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
