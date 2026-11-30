@@ -51,9 +51,17 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         let h = min(e.height, e.width / 2)
         let crop = CGRect(x: e.midX - h, y: e.midY - h / 2, width: h * 2, height: h)
         guard let cg = ciContext.createCGImage(frame, from: crop) else { return nil }
-        let size = CGSize(width: crop.width, height: crop.height)
-        return UIGraphicsImageRenderer(size: size).image { ctx in
-            UIImage(cgImage: cg).draw(in: CGRect(origin: .zero, size: size))
+        return Self.labelled(UIImage(cgImage: cg), nodes: nodes)
+    }
+
+    /// Draws the guide circles and fastener codes onto a 2:1 frame (live camera crop or the
+    /// bundled sample frame) so the model can name each position.
+    static func labelled(_ image: UIImage, nodes: [FastenerNode]) -> UIImage {
+        let size = image.size
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            image.draw(in: CGRect(origin: .zero, size: size))
             let r = size.height * 0.18
             for n in nodes {
                 let c = CGPoint(x: n.xPct / 100 * size.width, y: n.yPct / 100 * size.height)

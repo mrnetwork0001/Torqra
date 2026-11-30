@@ -42,7 +42,9 @@ final class InspectionModel: ObservableObject {
         _ = await AuditLedger.signIn()
     }
 
-    func scan(camera: CameraModel) async {
+    /// `sample` is the bundled simulated door-plug frame (for simulators with no camera); it goes
+    /// through the same real model call as a camera frame.
+    func scan(camera: CameraModel, sample: UIImage? = nil) async {
         guard !scanning else { return }
         scanning = true
         defer { scanning = false }
@@ -53,7 +55,7 @@ final class InspectionModel: ObservableObject {
             findings = nil
             log.append(.init(stage: "Vision", source: nil, latencyMs: 0,
                              error: "ITAR lock: frames may not leave the device, and iOS on-device models can't read images"))
-        } else if let image = camera.snapshot(nodes: nodes) {
+        } else if let image = sample.map({ CameraModel.labelled($0, nodes: nodes) }) ?? camera.snapshot(nodes: nodes) {
             let (f, attempt) = await ai.look(image: image, nodes: nodes, scrubbedNote: scrubbed.text, cloudModel: policy.cloudModel)
             findings = f
             log.append(attempt)
@@ -65,7 +67,7 @@ final class InspectionModel: ObservableObject {
         let d = decision
         ledgerStatus = await AuditLedger.append([
             "blueprintId": "b737-med-door-plug",
-            "source": "camera",
+            "source": sample == nil ? "camera" : "sample_frame",
             "status": d.status,
             "locked": d.locked,
             "mismatchCount": d.mismatchCount,
@@ -80,6 +82,7 @@ final class InspectionModel: ObservableObject {
 struct ContentView: View {
     @StateObject private var camera = CameraModel()
     @StateObject private var model = InspectionModel()
+    @State private var sampleFrame: UIImage?
 
     var body: some View {
         let fused = model.fused
@@ -89,7 +92,9 @@ struct ContentView: View {
                 Text("TORQRA").font(.system(size: 20, weight: .bold)).kerning(3).foregroundStyle(.white)
                 Text("The checklist says it's done. Torqra checks.").font(.caption).foregroundStyle(slate)
                 ZStack {
-                    if camera.authorized {
+                    if let sampleFrame {
+                        Image(uiImage: sampleFrame).resizable()
+                    } else if camera.authorized {
                         CameraPreview(session: camera.session)
                     } else {
                         Color.black
@@ -107,20 +112,32 @@ struct ContentView: View {
                     }
                 }
                 .aspectRatio(2, contentMode: .fit)
+                .overlay(alignment: .topLeading) {
+                    if sampleFrame != nil {
+                        Text("SAMPLE FRAME · simulated panel, read by a real model")
+                            .font(.caption2.monospaced()).foregroundStyle(.white)
+                            .padding(4).background(Color.black.opacity(0.8))
+                    }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 4))
 
                 HStack {
                     Button(model.scanning ? "SCANNING…" : "SCAN FRAME") {
-                        Task { await model.scan(camera: camera) }
+                        Task { await model.scan(camera: camera, sample: sampleFrame) }
                     }
-                    .buttonStyle(.borderedProminent).tint(chromate).foregroundStyle(onChromate).disabled(model.scanning || !camera.authorized)
+                    .buttonStyle(.borderedProminent).tint(chromate).foregroundStyle(onChromate)
+                    .disabled(model.scanning || (!camera.authorized && sampleFrame == nil))
+                    Button(sampleFrame == nil ? "Use sample frame" : "Use live camera") {
+                        sampleFrame = sampleFrame == nil ? UIImage(named: "sample_frame_door_plug") : nil
+                    }
+                    .buttonStyle(.bordered).disabled(model.scanning)
                     Toggle("ITAR lock", isOn: $model.policy.itarLock).toggleStyle(.switch).fixedSize()
                     Text(model.onDeviceAvailable ? "Apple on-device model: ready" : "Apple on-device model: unavailable")
                         .font(.caption2).foregroundStyle(slate)
                 }
                 TextField("Mechanic note (redacted on device)", text: $model.note).textFieldStyle(.roundedBorder)
                 ForEach(Array(model.attempts.enumerated()), id: \.offset) { _, a in
-                    Text("\(a.stage) · ran \(a.source ?? "no result") · \(a.latencyMs) ms\(a.error.map { " · \($0)" } ?? "")")
+                    Text("\(a.stage) · ran \(a.source ?? "no result")\(a.model.map { " · model \($0)" } ?? "") · \(a.latencyMs) ms\(a.error.map { " · \($0)" } ?? "")")
                         .font(.caption2.monospaced()).foregroundStyle(a.error == nil ? green : amber)
                 }
                 Text(model.ledgerStatus).font(.caption2.monospaced()).foregroundStyle(slate)
@@ -181,6 +198,15 @@ struct ContentView: View {
         .task {
             camera.start()
             await model.boot()
+            #if DEBUG
+            // Simulator demo hook (simctl cannot tap): `-torqraSampleScan` loads the sample frame
+            // and presses SCAN FRAME once. The scan itself is the normal, real model call.
+            if ProcessInfo.processInfo.arguments.contains("-torqraSampleScan") {
+                sampleFrame = UIImage(named: "sample_frame_door_plug")
+                try? await Task.sleep(for: .seconds(3))
+                await model.scan(camera: camera, sample: sampleFrame)
+            }
+            #endif
         }
     }
 }
