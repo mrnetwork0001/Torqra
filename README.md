@@ -29,7 +29,7 @@ To see on-device inference, enable Chrome's built-in model (Prompt API with mult
 
 ## Why
 
-On 5 January 2024 a door plug separated from a Boeing 737-9 climbing through about 16,000 ft. Investigators found that the four bolts meant to hold it in place were missing (NTSB investigation DCA24MA063).
+On 5 January 2024 a door plug separated from a Boeing 737-9 climbing through about 14,830 ft. Investigators found that the four bolts meant to hold it in place were missing (NTSB investigation DCA24MA063).
 
 Paperwork records what someone said was done; only looking confirms the hardware. A cloud-only checker fails here for three reasons:
 
@@ -114,8 +114,8 @@ Changing a record (torque log, checklist sign-off, the Remote Config torque spec
 | --- | --- | --- |
 | **Web (Chrome)** `app/`, `lib/` | The full workbench: simulated assemblies or a webcam on real hardware, board, records, report | Live at https://torqra-zmsxc.web.app; tested end to end against the real Firebase project |
 | **Chrome extension** `chrome-extension/` | Select text on an airworthiness directive page and get the hardware checklist. Firebase AI Logic `PREFER_ON_DEVICE` (or `ONLY_ON_DEVICE` with the switch), identifiers redacted first | Built and tested in Chrome: on-device path, and cloud fallback through App Check |
-| **Android** `mobile/android/` | Compose + CameraX, Gemini Nano through AICore with cloud fallback, the same rules in Kotlin | `assembleDebug` builds; not yet run on a device |
-| **iOS / iPadOS** `mobile/ios/` | SwiftUI + AVFoundation. Apple Foundation Models on device for text, Gemini in the cloud for vision (Apple's on-device model can't read images), the same rules in Swift | `xcodebuild` builds for iOS; not yet run on a device |
+| **Android** `mobile/android/` | Compose + CameraX, Gemini Nano through AICore with cloud fallback, the same rules in Kotlin | Runs on the Android emulator (API 35, Pixel Tablet). A real scan of the bundled sample frame through Firebase AI Logic (`PREFER_ON_DEVICE`, App Check debug token) answered `IN_CLOUD` with `gemini-3.5-flash-lite` in 4.7 s and synced to Firestore. On-device Gemini Nano needs an AICore phone and is untested. Not yet run on a physical phone |
+| **iOS / iPadOS** `mobile/ios/` | SwiftUI + AVFoundation. Apple Foundation Models on device for text, Gemini in the cloud for vision (Apple's on-device model can't read images), the same rules in Swift | Runs in the iOS 27.2 Simulator (iPad Pro 11-inch). A real scan of the bundled sample frame: vision answered `IN_CLOUD` (`gemini-3-flash-preview` on the first run, `gemini-3.5-flash-lite` on the second, 2.8 s). The explanation tried Apple's on-device model first; the simulator has no model assets, so the `HybridModel` fell back to Gemini (`IN_CLOUD`). On-device Foundation Models need an Apple Intelligence device and are untested. Not yet run on a physical device |
 
 ## What's in the repo
 

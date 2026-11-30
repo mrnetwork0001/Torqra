@@ -22,7 +22,7 @@ The checklist says it's done. Torqra checks: camera verification of aircraft fas
 ## Description
 
 ### Inspiration
-On 5 January 2024 a door plug separated from a Boeing 737-9 climbing through about 16,000 ft. Investigators found that the four bolts meant to hold it in place were missing. The paperwork said the job was done, and nothing forced anyone to look.
+On 5 January 2024 a door plug separated from a Boeing 737-9 climbing through about 14,830 ft. Investigators found that the four bolts meant to hold it in place were missing. The paperwork said the job was done, and nothing forced anyone to look.
 
 Torqra checks the hardware itself, where this work happens: inside fuselages and avionics bays with no signal, with badge numbers and export-controlled serials everywhere. That makes it a hybrid problem. The constant checking has to run on the device; only the hard questions should go to the cloud.
 
@@ -81,7 +81,7 @@ Hybrid isn't "on-device with a cloud fallback". It means giving each mode a job:
 Torque-wrench Bluetooth integration, so the torque log comes from the tool instead of typing. Running the native apps on AICore and Apple Intelligence devices in a real hangar. Fleet dashboards across hangars.
 
 ### Status, honestly
-The web app is live and tested end to end. The Chrome extension is built and tested on both routes. The Android and iOS apps compile (`assembleDebug` and `xcodebuild`) but haven't been run on a physical device yet.
+The web app is live and tested end to end. The Chrome extension is built and tested on both routes. The Android app runs on the Android emulator (API 35): a real scan of a bundled sample frame went through Firebase AI Logic with App Check, answered `IN_CLOUD` on `gemini-3.5-flash-lite` in 4.7 s, and synced to Firestore. On-device Gemini Nano needs an AICore phone and is untested. The iOS app runs in the iOS 27.2 Simulator: the same kind of scan read the frame `IN_CLOUD` (`gemini-3-flash-preview`, then `gemini-3.5-flash-lite` once that model's free-tier daily quota ran out); the explanation tried Apple's on-device model first and fell back to Gemini, because the simulator has no model assets. Neither app has run on a physical phone or tablet yet, and the simulators have no real camera, so the scans used a clearly labelled sample frame, not live camera input.
 
 ---
 
