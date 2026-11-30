@@ -525,7 +525,7 @@ TORQRA_PROJECT_SPEC.md      Technical spec: data flow, fusion and score tables
   - Next.js, React, Tailwind CSS, Framer Motion, lucide-react, clsx and tailwind-merge;
   - esbuild;
   - fonts from Google Fonts (IBM Plex Sans, IBM Plex Mono, Big Shoulders Stencil Display).
-- **Demo film:** built with Remotion; narration, music and sound effects from ElevenLabs. The Android robot is reproduced from work created and shared by Google and used under the Creative Commons 3.0 Attribution License.
+- **Demo film:** built with Remotion; narration, music and sound effects from ElevenLabs.
 - **Built with** [Claude Code](https://claude.com/claude-code), using the Firebase CLI and the Firebase JS, Android and Apple SDKs.
 
 ## License
