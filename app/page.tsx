@@ -190,7 +190,7 @@ export default function LandingPage() {
             <div className="mt-5 grid gap-6 md:grid-cols-[200px_1fr_1fr]">
               <div>
                 <div className="font-stencil text-[44px] font-extrabold leading-none text-fg">05.01.24</div>
-                <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-faint">Boeing 737-9 · ~16,000 ft</div>
+                <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-faint">Boeing 737-9 · 14,830 ft</div>
               </div>
               <p className="text-[17px] leading-relaxed text-fg">
                 A door plug separated from the aircraft in climb. Investigators found that the four bolts meant to hold it

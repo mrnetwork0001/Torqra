@@ -22,7 +22,7 @@ export const TORQRA_BLUEPRINTS: HardwareBlueprint[] = [
     directiveCode: "FAA AD 2024-02-51",
     hangarEnvironment: "Shielded Aluminum Fuselage Bay (0-Bar Wi-Fi Dead Zone)",
     realWorldIncidentSummary:
-      "Inspired by the January 2024 door-plug separation at about 16,000 ft: investigators found the four bolts meant to hold the plug in place were missing.",
+      "Inspired by the January 2024 door-plug separation at about 14,830 ft: investigators found the four bolts meant to hold the plug in place were missing.",
     defaultMechanicNote:
       "Inspector A&P-449182 (SSN 412-88-9014) scanning Tail #N7379A (ITAR-994810) aft MED door plug upper/lower guide fittings prior to fuselage closing.",
     nodes: [
