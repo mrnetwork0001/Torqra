@@ -1,57 +1,96 @@
-# 🏆 Devpost Submission Kit — Torqra (#BuildHybridAI 2026)
+# Devpost submission kit: Torqra (#BuildHybridAI 2026)
 
-Use the sections below directly in the Devpost submission form at `https://firebasehybridaihackathon.devpost.com/`.
+Paste each section into the matching Devpost field.
 
----
-
-## 1. Project Name
-**Torqra**
-
-## 2. Tagline / Elevator Pitch (Max 140 chars)
-Vision-Guided Aviation Door-Plug & Bolt AR Inspector: On-Device Gemini Nano 4 / Apple FM Vision Reflex + Cloud Gemini Airworthiness Cortex.
-
-## 3. Platforms Selected
-- **Web (Chrome)**: Gemini Nano 4 Multimodal via Firebase AI Logic (`firebase/ai`) + Manifest V3 Chrome Extension
-- **Android**: Gemini Nano 4 via Firebase AI Logic (`com.google.firebase:firebase-ai`)
-- **iOS**: Apple Foundation Models via Firebase AI Logic (`FirebaseAI`)
+- **Live app:** https://torqra-zmsxc.web.app
+- **Repository:** https://github.com/mrnetwork0001/Torqra
+- **Video:** YouTube, public, at most 3 minutes, in English
 
 ---
 
-## 4. Full Project Description (Copy-Paste into Devpost)
+## Project name
+Torqra
+
+## Tagline
+The checklist says it's done. Torqra checks: camera verification of aircraft fasteners, on the device first, the cloud only on a defect or a doubt.
+
+## Platform category
+**Web (Chrome)**, the primary platform: the hosted workbench and the Chrome extension both run on Firebase AI Logic hybrid inference with Gemini Nano. The same product is also built for **Android** (Gemini Nano through AICore) and **iOS / iPadOS** (Apple Foundation Models), on the same SDK family.
+
+---
+
+## Description
 
 ### Inspiration
-In January 2024, a **Boeing 737 MAX 9 Mid-Cabin Exit Door Plug (MED Plug) blew off in mid-air at 16,000 feet** because **four retaining bolts and split cotter pins were left off during hangar reassembly**—and legacy digital checklists allowed the aircraft to be signed off for flight without visual verification at the point of work.
+On 5 January 2024 a door plug separated from a Boeing 737-9 climbing through about 16,000 ft. Investigators found that the four bolts meant to hold it in place were missing. The paperwork said the job was done, and nothing forced anyone to look.
 
-We asked: *Why couldn't a Cloud-only AI app prevent this?*
-1. **0-Bar Aluminum Fuselage Dead Zones:** Inside a shielded aluminum aircraft fuselage, below-deck avionics bay, or concrete engine test bunker, Wi-Fi drops to 0 bars.
-2. **Continuous Visual Frame Inspection Costs:** Streaming continuous camera/canvas frames (`ImageBitmapSource`) to the cloud is slow, expensive, and risks leaking **ITAR defense serial numbers** and **FAA A&P mechanic license IDs**.
-3. **Need for Cloud FAA Grounding on Anomaly Escalation:** When a mechanic spots an unfamiliar structural micro-fracture or non-standard fastener, they need live **FAA Airworthiness Directive (`AD 2024-02-51`) Google Search Grounding** and autonomous **Function Calling** to synthesize repair overlays.
+Torqra checks the hardware itself, where this work happens: inside fuselages and avionics bays with no signal, with badge numbers and export-controlled serials everywhere. That makes it a hybrid problem. The constant checking has to run on the device; only the hard questions should go to the cloud.
 
-### What It Does
-**Torqra** is a Vision-Guided Aviation Door-Plug, Bolt, Cotter-Pin & Critical Hardware AR Inspection Workbench running across **Web, Chrome Extension, Android, and iOS**:
+### What it does
+A mechanic points a camera at an assembly, or uses a simulated one in the web workbench. For every frame:
 
-1. **Stage 0: Zero-Trust ITAR & Mechanic Badge Guard (`InferenceMode.ONLY_ON_DEVICE`)**
-   - Scrubs FAA A&P license numbers (`A&P-####`), ITAR defense serials (`ITAR-####`), employee SSNs, and tail numbers 100% locally on the device NPU before any frame metadata can be logged or escalated.
-2. **Stage 1: On-Device Multimodal Vision Reflex (`InferenceMode.PREFER_ON_DEVICE`)**
-   - Captures the live HTML5 `<canvas>` hardware blueprint or live Webcam AR feed (`ImageBitmapSource` / PNG `inlineData`) and runs on **Gemini Nano 4** (Web/Android) and **Apple Foundation Models** (iOS) in `<280ms` at **$0.00 token cost**.
-   - Snaps pulsing **AR Laser Target Reticles** onto missing retaining bolts (`UR-02`), unpinned castellated nuts (`LL-03`), torque deficits (`< 45.0 ft-lbs`), and fatigue cracks—and physically locks the **Flight-Release Interlock Switch** (`DO NOT DISPATCH`).
-3. **Stage 2: Cloud Airworthiness & Schematic Cortex (`InferenceMode.PREFER_IN_CLOUD` & `InferenceMode.ONLY_IN_CLOUD`)**
-   - Triggered only when the Stage 1 Vision Reflex anomaly score crosses the live **Firebase Remote Config** threshold (`cortex_escalation_threshold = 0.72`).
-   - Executes autonomous **Firebase AI Logic Function Calls (`FunctionDeclarationsTool`)** (`lockFlightReleaseInterlock()`, `highlightLaserReticle()`, `synthesizeRepairOverlaySchematic()`), grounds **FAA Emergency Airworthiness Directive AD 2024-02-51** via **Google Search Grounding (`GoogleSearchTool`)**, and automatically **reverse-falls-back to On-Device Gemini Nano 4** when operating inside a 0-bar aluminum fuselage!
+1. **Redact (on device).** Badge numbers, SSNs, tail numbers and ITAR serials are removed from the mechanic's note before any model sees it.
+2. **Look (on device).** Through Firebase AI Logic `PREFER_ON_DEVICE`, Gemini Nano reports for each fastener whether the bolt and cotter pin are present, whether a crack is visible, and how confident it is. The prompt contains no record data, so the model can't just agree with the paperwork.
+3. **Second opinion (cloud, only on a defect or a doubt).** Any defect, a low-confidence answer or a missing fastener sends the same frame to Gemini in the cloud (`ONLY_IN_CLOUD`). Where the two disagree, the cloud is the referee. A small on-device model can contradict itself, and a grounding decision shouldn't rest on that.
+4. **Decide (rules, not models).** Deterministic, unit-tested code fuses the camera's findings with the checklist and the torque log, and the worse answer wins. If the checklist says "done" but the camera sees an empty hole, Torqra raises a **record mismatch**, the exact failure in the door-plug incident. With no confident visual check of every fastener, there is no release.
+5. **Escalate.** A defect past the Remote Config threshold starts the cloud cortex: Google Search grounding for the directive, then a function-calling loop that looks up specs, locks the release interlock, highlights fasteners and draws repair overlays. The app refuses any model request to *unlock*.
 
-### How We Built It
-We built Torqra using **Google Antigravity** with **Firebase Agent Skills**:
-- **Firebase AI Logic (`firebase/ai`, Android `com.google.firebase:firebase-ai`, iOS `FirebaseAI`)**: Implements all 4 `InferenceMode` modes (`PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, `PREFER_IN_CLOUD`, `ONLY_IN_CLOUD`), multimodal image+text input (`expectedInputs: [{ type: "image" }, { type: "text" }]`), `Schema.object()` structured outputs, `FunctionDeclarationsTool`, `GoogleSearchTool`, `model.initializeDeviceModel()`, and `result.response.inferenceSource`.
-- **Firebase App Check (`firebase/app-check`)**: Protects Cloud Gemini endpoints via `ReCaptchaEnterpriseProvider` with built-in Judge Debug Token support (`self.FIREBASE_APPCHECK_DEBUG_TOKEN`).
-- **Firebase Remote Config (`firebase/remote-config`)**: Dynamically tunes `torque_tolerance_ft_lbs` (`45.0` ft-lbs), `cortex_escalation_threshold` (`0.72`), and `strict_itar_privacy_lock`.
-- **Cloud Firestore (`firebase/firestore`)**: Syncs tamper-proof visual bolt audits across Web, Chrome Extension, Android, and iOS with `enableIndexedDbPersistence` for 0-bar hangar dead zones.
-- **Firebase Authentication (`firebase/auth`)**: Seamless `signInAnonymously()` for zero-friction judge testing + Google OAuth upgrade.
+Every scan shows where inference ran (`inferenceSource`), the model and the measured latency, and a staged progress bar shows each step as it happens.
+
+Around that pipeline:
+- **Two-person release.** As with a Required Inspection Item, passing the rules isn't release. Two different Google-signed-in inspectors must sign. Firestore rules refuse anonymous signatures, and any change voids both.
+- **Tamper-evident record.** Every ledger record stores the SHA-256 of its frame and of the previous record. The app re-verifies the chain and points at the exact record that was edited, deleted or reordered.
+- **Hangar board.** Every assembly from every device, live. A scan in the bay turns the lead's board red within a second, with an alert.
+- **Hybrid proof panel.** On-device vs cloud latency, cloud calls avoided and frames that never left the device, all measured in the session, never estimated.
+- **Inspection report.** A printable record: the frame the model saw, the defect frame beside the release frame, the findings, where each call ran, the chain check and both signatures.
+- **Chrome extension.** Select text on an airworthiness directive page and get the hardware checklist, through the same hybrid SDK: Nano first, the cloud as fallback, or on-device only for ITAR text.
+- **Phones.** A five-tab layout (Today, Inspect, Board, Records, More). Native Android and iOS apps run the same rules.
+- **Hands-free.** Spoken results and voice commands for gloved hands, with no cloud audio under the ITAR lock.
+- **Printable test panel.** A true-scale template, so anyone can build a demo prop and watch a missing bolt get caught.
+
+### How we built it
+- **Firebase AI Logic** is the only AI layer, and each `InferenceMode` has a job:
+  - `PREFER_ON_DEVICE` for every frame. Gemini Nano gets a JSON Schema `responseConstraint`, and the cloud model gets the matching `responseSchema`, so both return the same shape.
+  - `ONLY_ON_DEVICE` under the ITAR lock, offline, or with no Firebase project.
+  - `ONLY_IN_CLOUD` for the second opinion, for auto-locate (`box_2d` object detection that moves the guides onto real bolts) and for Search grounding.
+  - `PREFER_IN_CLOUD` for the cortex's `functionCalls()` to `functionResponse` loop.
+  - Also: multimodal image and text input, `initializeDeviceModel()` for the Nano download, and a cloud model fallback chain that rests a model for ten minutes when it times out or is overloaded.
+- **App Check:** reCAPTCHA Enterprise, enforced on AI Logic for the hosted app; a debug-token exchange in the extension's service worker; Play Integrity on Android; DeviceCheck on iOS.
+- **Remote Config:** torque tolerance, escalation threshold, minimum vision confidence, ITAR lock, inference mode and cloud model, all live.
+- **Cloud Firestore:** an offline-first, append-only, hash-chained ledger. Security rules forbid edits and deletes.
+- **Authentication:** anonymous to inspect, Google to sign. **Hosting** for the web app.
+- **Stack:** Next.js and TypeScript (web), a Manifest V3 extension bundled with esbuild, Kotlin with Compose and CameraX (Android), SwiftUI with AVFoundation (iOS). The release rules are one design ported to TypeScript, Kotlin and Swift.
+- Built with Claude Code.
+
+### Challenges
+- **Keeping the model honest.** Our first canvas coloured missing bolts red, so a model could "see" the answer. We redrew the frame so an empty hole is just an empty hole, and took every record value out of the prompt.
+- **A small model that contradicts itself.** In testing, Gemini Nano said "bolt present, 95% sure" while flagging every pin as missing. Escalating only on low confidence never caught it. Now any reported defect also gets a cloud second opinion, and the cloud overrules the device where they disagree.
+- **Cloud models that stall.** A preview model timed out under load. Every cloud call now goes through a fallback chain with per-call timeouts, and a slow grounding call can't bench the model that vision uses.
+- **Deciding who decides.** A model shouldn't release an aircraft. Models observe, rules decide, and a model can only make things stricter.
+
+### Accomplishments
+- A fail-safe pipeline that still works offline and with no project configured.
+- The record-mismatch check, which catches the gap between paperwork and hardware.
+- One hybrid SDK across four surfaces: the web workbench, the Chrome extension, Android and iOS.
+- Tests for the release rules, parsers, redaction, the tool guard, the model fallback chain, the cloud-referee merge and project configuration. End-to-end browser runs against the real Firebase project, with App Check enforced.
+
+### What we learned
+Hybrid isn't "on-device with a cloud fallback". It means giving each mode a job: on-device for the constant, cheap, private work; the cloud for second opinions, grounding and tool use. And knowing when not to trust the small model.
+
+### What's next
+Torque-wrench Bluetooth integration, so the torque log comes from the tool instead of typing. Running the native apps on AICore and Apple Intelligence devices in a real hangar. Fleet dashboards across hangars.
+
+### Status, honestly
+The web app is live and tested end to end. The Chrome extension is built and tested on both routes. The Android and iOS apps compile (`assembleDebug` and `xcodebuild`) but haven't been run on a physical device yet.
 
 ---
 
-## 5. 🎬 3-Minute YouTube Demo Video Script
+## Demo video script (3:00)
 
-- **0:00 – 0:25 | The Boeing 737 Door-Plug Hook:** *"In January 2024, a Boeing 737 door plug blew off at 16,000 feet because four retaining bolts were left off during hangar reassembly—and a digital checklist let the plane take off without visually verifying the physical bolts. Inside an aluminum aircraft fuselage, Wi-Fi drops to 0 bars. Meet Torqra: built on Firebase AI Logic Hybrid Inference."*
-- **0:25 – 1:20 | Live Interactive Door-Plug Canvas Inspection (`PREFER_ON_DEVICE` & `ONLY_ON_DEVICE`):** Point to the interactive Boeing 737-9 MED Door Plug canvas. Show how `UR-02` is missing its retaining bolt and `LL-03` is under-torqued at `18.5 ft-lbs` without a split cotter pin. Highlight Stage 0 (`ONLY_ON_DEVICE`) scrubbing mechanic badge `A&P-449182` and `ITAR-994810` locally, while Stage 1 (`PREFER_ON_DEVICE` on Gemini Nano 4) inspects the `<canvas>` bitmap in `134ms` at `$0.00` cost, snaps pulsing red AR laser reticles onto `UR-02`, and locks the **Flight-Release Interlock**.
-- **1:20 – 2:10 | Cloud Airworthiness Function Calling, Search Grounding & 0-Bar Fuselage Reverse Fallback:** Show Stage 2 (`PREFER_IN_CLOUD`) executing autonomous `firebase/ai` Function Calls (`lockFlightReleaseInterlock()`, `synthesizeRepairOverlaySchematic()`) and grounding **FAA AD 2024-02-51** via Google Search. Then toggle **"Simulate 0-Bar Aluminum Fuselage (Offline)"** and click **"Install & Torque All Fasteners (45 ft-lbs + Pins)"**—watching the bolts, castle nuts, and green split cotter pins render on the canvas, verified 100% on-device to unlock the emerald **AIRWORTHY VERIFIED** flight release!
-- **2:10 – 2:55 | Live Remote Config Torque Slider & Multi-Platform Proof (Web + Chrome Ext + Android + iOS):** Drag the Firebase Remote Config `torque_tolerance_ft_lbs` slider to `55 ft-lbs` to watch the bolts dynamically re-flag, then show the Chrome Extension MV3 overlay, Android Kotlin (`com.google.firebase:firebase-ai`), and iOS Swift (`FirebaseAI` + Apple Foundation Models) code tabs and Cloud Firestore ledger.
+- **0:00 to 0:15. Hook.** The door-plug incident in one sentence. "The checklist said done. Nobody looked. Torqra looks."
+- **0:15 to 0:55. Catch.** Open the workbench on the door plug. The progress bar: reading on this device, then the cloud second opinion. The decision is **Do not dispatch**, a record mismatch: UR-02 has no bolt and is signed off. Point at `ON_DEVICE` / `IN_CLOUD` and the measured latency on the findings.
+- **0:55 to 1:25. Cortex.** The cloud cortex transcript: real tool calls sent back to the model, and the refused unlock request.
+- **1:25 to 1:45. Live policy.** Raise the torque spec in Routing & policy; a bolt re-flags with no new model call. Flip the ITAR lock: everything is forced on device.
+- **1:45 to 2:20. Release.** Install & torque all, rescan, Awaiting signatures. The first inspector signs with Google. The same account is refused as the second signer, and a second account signs. Open the report: the defect frame beside the release frame, chain verified.
+- **2:20 to 2:45. Everywhere.** The Hangar board in a second window turning red when a bolt is pulled. The phone layout. The Chrome extension extracting the hardware checklist from a directive page, showing which route it took.
+- **2:45 to 3:00. Close.** "Models observe. Rules decide. The checklist says it's done. Torqra checks."
